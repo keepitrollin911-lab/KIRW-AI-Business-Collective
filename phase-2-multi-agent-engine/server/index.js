@@ -1,0 +1,32 @@
+import express from "express";
+import dotenv from "dotenv";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import crypto from "node:crypto";
+
+dotenv.config();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(__dirname, "..");
+const app = express();
+app.use(express.json({limit:"1mb"}));
+app.use(express.static(path.join(root, "public")));
+const agents = JSON.parse(fs.readFileSync(path.join(root,"config","agents.json"),"utf8"));
+const jobs = new Map();
+const approvals = new Map();
+function getProviderConfig() { return {base:process.env.OPENAI_COMPAT_BASE_URL,key:process.env.OPENAI_COMPAT_API_KEY,model:process.env.OPENAI_COMPAT_MODEL || "gpt-4.1-mini"}; }
+async function callModel(systemPrompt, userPrompt) {
+ const cfg=getProviderConfig();
+ if(!cfg.key) return {mode:"dry-run",content:"No AI provider is connected yet. This is a safe dry-run. Add a provider key to the server .env file to enable model execution. Never put API keys in browser code or GitHub."};
+ const response=await fetch(`${cfg.base.replace(/\/$/,"")}/chat/completions`,{method:"POST",headers:{"Authorization":`Bearer ${cfg.key}`,"Content-Type":"application/json"},body:JSON.stringify({model:cfg.model,temperature:0.3,messages:[{role:"system",content:systemPrompt},{role:"user",content:userPrompt}]})});
+ const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error?.message||`Provider request failed (${response.status})`);
+ return {mode:"live",content:data.choices?.[0]?.message?.content||"Provider returned no text."};
+}
+app.get("/api/status",(req,res)=>{const cfg=getProviderConfig();res.json({ok:true,providerConnected:Boolean(cfg.key),providerModel:cfg.key?cfg.model:null,approvalRequired:process.env.APPROVAL_REQUIRED!=="false",agents:agents.length,jobs:jobs.size,note:"No publishing, payment, or external account actions are enabled."});});
+app.get("/api/agents",(req,res)=>res.json(agents.map(({id,name,purpose})=>({id,name,purpose}))));
+app.get("/api/jobs",(req,res)=>res.json([...jobs.values()].sort((a,b)=>b.createdAt-a.createdAt)));
+app.post("/api/run",async(req,res)=>{const {goal,evidence="",productContext=""}=req.body||{};if(!goal||typeof goal!=="string"||goal.length>4000)return res.status(400).json({error:"Provide a goal up to 4,000 characters."});const id=crypto.randomUUID();const job={id,goal,evidence:String(evidence).slice(0,8000),productContext:String(productContext).slice(0,8000),status:"running",createdAt:Date.now(),steps:[],approval:null};jobs.set(id,job);res.status(202).json({id,status:"running",message:"Workflow started. Check /api/jobs for results."});try{let carry=`GOAL:\n${goal}\n\nUSER-PROVIDED EVIDENCE:\n${job.evidence}\n\nPRODUCT CONTEXT:\n${job.productContext}`;for(const agent of agents){const result=await callModel(agent.prompt,carry);job.steps.push({agentId:agent.id,agentName:agent.name,mode:result.mode,output:result.content});carry+=`\n\n--- ${agent.name} OUTPUT ---\n${result.content}`;}job.status="awaiting_approval";job.approval={required:process.env.APPROVAL_REQUIRED!=="false",approved:false,message:"Human review required before any external publication or spending."};approvals.set(id,false);}catch(err){job.status="error";job.error=err.message;}});
+app.post("/api/jobs/:id/approve",(req,res)=>{const job=jobs.get(req.params.id);if(!job)return res.status(404).json({error:"Job not found"});if(job.status!=="awaiting_approval")return res.status(409).json({error:"Job is not ready for approval"});job.approval={...job.approval,reviewed:true,approved:Boolean(req.body?.approved),reviewedAt:Date.now()};job.status=req.body?.approved?"reviewed":"changes_requested";approvals.set(job.id,Boolean(req.body?.approved));res.json({ok:true,status:job.status,note:"Review recorded only. No external action was taken."});});
+app.get("/api/jobs/:id",(req,res)=>{const job=jobs.get(req.params.id);if(!job)return res.status(404).json({error:"Job not found"});res.json(job);});
+app.get("*",(req,res)=>res.sendFile(path.join(root,"public","index.html")));
+const port=Number(process.env.PORT||3000);app.listen(port,()=>console.log(`KIRW Phase 2 running on http://localhost:${port}`));
