@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KIRW AI Revenue Engine</title>
+<style>
+:root{--bg:#06110f;--panel:#0b1d19;--line:#174c38;--green:#35e58a;--muted:#9bb8aa;--white:#eafff2;--amber:#ffc857}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#123b30,#06110f 48%);color:var(--white);font:15px system-ui,Arial}
+header{padding:22px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+h1{margin:0;color:var(--green);font-size:clamp(22px,5vw,34px);letter-spacing:.04em}small,.muted{color:var(--muted)}
+main{max-width:1150px;margin:auto;padding:18px;display:grid;gap:16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{background:linear-gradient(145deg,#0d241e,#081713);border:1px solid var(--line);border-radius:16px;padding:16px;box-shadow:0 8px 28px #0005}
+.kpi{font-size:30px;font-weight:800;color:var(--green);margin-top:6px}
+h2{font-size:17px;margin:0 0 12px;color:#bfffd9}h3{margin:0 0 6px;font-size:15px}
+button{border:1px solid #267d54;background:#0e3828;color:var(--white);border-radius:10px;padding:10px 13px;font-weight:700;cursor:pointer}
+button.primary{background:var(--green);color:#032013;border-color:var(--green)}button:active{transform:scale(.98)}
+input,select,textarea{width:100%;padding:10px;border-radius:9px;border:1px solid var(--line);background:#06120e;color:var(--white);margin:5px 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.task{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #174333}.task:last-child{border:0}
+.task input{width:auto;margin:0}.pill{font-size:11px;border:1px solid #277d56;border-radius:30px;padding:3px 8px;color:var(--green)}
+.agent{min-height:115px}.agent p{color:var(--muted);font-size:13px;line-height:1.45}.warning{color:var(--amber)}
+textarea{min-height:100px;resize:vertical}.foot{padding:16px;text-align:center;color:var(--muted);font-size:12px}
+</style></head><body>
+<header><div><h1>KIRW AI REVENUE ENGINE</h1><small>Central Commander · Phase 1 · Local-first control panel</small></div><span class="pill">SYSTEM READY · MANUAL APPROVAL MODE</span></header>
+<main>
+<section class="grid">
+<div class="card"><small>Gross revenue entered</small><div class="kpi" id="gross">$0.00</div></div>
+<div class="card"><small>Sales entered</small><div class="kpi" id="sales">0</div></div>
+<div class="card"><small>Target progress</small><div class="kpi" id="progress">0%</div><small>Against $500 gross target</small></div>
+<div class="card"><small>Next milestone</small><div class="kpi" id="remaining">$500</div><small>Target is not a forecast</small></div>
+</section>
+<section class="card"><h2>Mission control</h2><p class="muted">Current offer: KIRW Creator Content Workflow Pack · Suggested test price: $19 introductory. Store: Keep It Rollin Worldwide.</p>
+<div class="row"><button class="primary" onclick="addSale()">＋ Record a $19 sale</button><button onclick="resetSales()">Reset demo entries</button><button onclick="copyPlan()">Copy today's launch plan</button></div>
+<p class="warning">This dashboard does not connect to Payhip, payment accounts, or external AI APIs. Enter verified sales manually. Never treat a demo entry as a real payment.</p></section>
+<section class="card"><h2>AI department roster</h2><div class="grid">
+<div class="card agent"><h3>01 · Research Agent</h3><span class="pill">BRIEF → INSIGHT</span><p>Find recurring audience problems from public, permitted sources. Human verifies demand.</p></div>
+<div class="card agent"><h3>02 · Product Agent</h3><span class="pill">INSIGHT → ASSET</span><p>Draft guides, prompts, templates, and product versions. Human tests quality and rights.</p></div>
+<div class="card agent"><h3>03 · Creative Agent</h3><span class="pill">ASSET → CONTENT</span><p>Generate scripts, hooks, captions, and demo concepts using original material.</p></div>
+<div class="card agent"><h3>04 · Growth Agent</h3><span class="pill">CONTENT → TRAFFIC</span><p>Plan platform-native posts and measure clicks. No spam or fake engagement.</p></div>
+<div class="card agent"><h3>05 · Sales Agent</h3><span class="pill">TRAFFIC → CHECKOUT</span><p>Improve offer clarity, FAQs, pricing tests, and storefront copy.</p></div>
+<div class="card agent"><h3>06 · Quality & Support</h3><span class="pill">FEEDBACK → FIX</span><p>Review buyer questions, refunds, accuracy, and product improvements.</p></div>
+</div></section>
+<section class="grid">
+<div class="card"><h2>Task queue</h2><div id="tasks"></div><div class="row"><input id="newTask" placeholder="Add a task"><button onclick="addTask()">Add</button></div></div>
+<div class="card"><h2>Campaign script bank</h2><label>Choose a post</label><select id="scriptChoice" onchange="showScript()"><option value="demo">Quick demo</option><option value="problem">Problem / solution</option><option value="honest">Honest offer overview</option></select><textarea id="script" readonly></textarea><button onclick="copyScript()">Copy script</button></div>
+</section>
+<section class="card"><h2>Daily operating loop</h2><div class="grid">
+<div><h3>Research</h3><p class="muted">Read real questions. Save evidence, not assumptions.</p></div><div><h3>Build</h3><p class="muted">Ship one useful improvement. Test every file.</p></div><div><h3>Publish</h3><p class="muted">Post helpful demonstrations with clear disclosure.</p></div><div><h3>Measure</h3><p class="muted">Record views, visits, purchases, refunds, and questions.</p></div>
+</div></section>
+<section class="card"><h2>Integration status</h2><p>Payhip storefront: <span class="warning">Not connected from this dashboard</span></p><p>Payment processor: <span class="warning">Owner setup required</span></p><p>AI model APIs: <span class="warning">Not connected; no keys stored</span></p><p>Publishing: <span class="warning">Owner approval required</span></p><p class="muted">Phase 1 is a working local control panel and operating playbook. Live multi-agent execution requires authorized API credentials, hosted backend, secure secrets management, and platform permissions.</p></section>
+</main><div class="foot">KIRW · Keep It Rollin Worldwide · Local data is stored in this browser on this device.</div>
+<script>
+const defaults=["Validate one audience problem with 10 public examples","Review and test every file in the starter pack","Upload the ZIP to Payhip and verify product details","Publish one useful demo video","Record actual visits, sales, and buyer questions"];
+let tasks=JSON.parse(localStorage.getItem("kirw_tasks")||"null")||defaults.map(t=>({t,done:false}));
+let sales=JSON.parse(localStorage.getItem("kirw_sales")||"[]");
+const scripts={demo:"HOOK: Still starting every post from a blank page?\nDEMO: Here is a simple 7-day content planner. Pick one audience question, turn it into a short tip, and track what people respond to.\nCTA: I put the prompts and worksheets into the KIRW Creator Content Workflow Pack. Details are on the product page.",problem:"HOOK: Your content plan shouldn't live in 12 different notes.\nTIP: Keep the audience, hook, script, caption, and result in one repeatable workflow.\nCTA: Try the free sample, then decide whether the complete kit is useful.",honest:"This is a downloadable workflow kit for creators who want help planning original content. It includes a guide, prompt library, 7-day calendar, and tracker. It does not include done-for-you editing or promise views or sales. Check the full file list and decide if it fits your workflow."};
+function render(){document.getElementById("tasks").innerHTML=tasks.map((x,i)=>'<div class="task"><input type="checkbox" '+(x.done?'checked':'')+' onchange="toggleTask('+i+')"><span>'+escapeHtml(x.t)+'</span></div>').join("");localStorage.setItem("kirw_tasks",JSON.stringify(tasks));localStorage.setItem("kirw_sales",JSON.stringify(sales));let gross=sales.reduce((a,b)=>a+b,0);document.getElementById("gross").textContent="$"+gross.toFixed(2);document.getElementById("sales").textContent=sales.length;document.getElementById("progress").textContent=Math.min(100,Math.round(gross/500*100))+"%";document.getElementById("remaining").textContent="$"+Math.max(0,500-gross).toFixed(2)}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function toggleTask(i){tasks[i].done=!tasks[i].done;render()}function addTask(){let v=document.getElementById("newTask").value.trim();if(v){tasks.push({t:v,done:false});document.getElementById("newTask").value="";render()}}
+function addSale(){sales.push(19);render()}function resetSales(){if(confirm("Clear the locally entered sales figures?")){sales=[];render()}}
+function showScript(){document.getElementById("script").value=scripts[document.getElementById("scriptChoice").value]}function copyScript(){navigator.clipboard?.writeText(document.getElementById("script").value)}function copyPlan(){navigator.clipboard?.writeText("KIRW daily plan: validate one audience problem; improve and test the product; publish one useful original demo; record verified metrics; review buyer questions and refunds.")}showScript();render();
+</script></body></html>
