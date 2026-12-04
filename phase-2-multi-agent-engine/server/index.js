@@ -14,7 +14,7 @@ app.use(express.static(path.join(root, "public")));
 const agents = JSON.parse(fs.readFileSync(path.join(root,"config","agents.json"),"utf8"));
 const jobs = new Map();
 const approvals = new Map();
-function getProviderConfig() { return {base:process.env.OPENAI_COMPAT_BASE_URL || "https://api.openai.com/v1",key:process.env.OPENAI_API_KEY || process.env.OPENAI_COMPAT_API_KEY,model:process.env.OPENAI_MODEL || process.env.OPENAI_COMPAT_MODEL || "gpt-4.1-mini"}; }
+function getProviderConfig() { const rawKey=process.env.OPENAI_API_KEY || process.env.OPENAI_COMPAT_API_KEY || ""; const key=rawKey.trim().replace(/^["\']|["\']$/g,"").replace(/\s+/g,""); return {base:process.env.OPENAI_COMPAT_BASE_URL || "https://api.openai.com/v1",key,model:process.env.OPENAI_MODEL || process.env.OPENAI_COMPAT_MODEL || "gpt-4.1-mini"}; }
 async function callModel(systemPrompt, userPrompt) {
  const cfg=getProviderConfig();
  if(!cfg.key) return {mode:"dry-run",content:"No AI provider is connected yet. This is a safe dry-run. Add a provider key to the server .env file to enable model execution. Never put API keys in browser code or GitHub."};
