@@ -1,0 +1,29 @@
+name: Credit Command Center Phase 1 checks
+on:
+  pull_request:
+    paths:
+      - "package.json"
+      - "phase-2-multi-agent-engine/server/**"
+      - "phase-2-multi-agent-engine/public/credit/**"
+      - "phase-2-multi-agent-engine/test/**"
+      - ".github/workflows/credit-recovery-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "phase-2-multi-agent-engine/server/**"
+      - "phase-2-multi-agent-engine/public/credit/**"
+      - "phase-2-multi-agent-engine/test/**"
+      - ".github/workflows/credit-recovery-ci.yml"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install
+      - run: npm test
+      - run: node --check phase-2-multi-agent-engine/server/index.js
+      - run: node --check phase-2-multi-agent-engine/server/credit-recovery.js
