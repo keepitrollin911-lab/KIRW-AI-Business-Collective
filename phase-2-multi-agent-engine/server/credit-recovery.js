@@ -147,14 +147,20 @@ router.patch("/tasks/:taskId",asyncRoute(async(req,res)=>{
  const allowed=new Set(["pending","in_progress","blocked","completed"]),status=req.body?.status;
  if(!allowed.has(status))return res.status(400).json({error:"Unsupported task status."});
  const note=String(req.body?.note||"").slice(0,1000),db=getPool();
+ const current=await db.query("SELECT id,case_id,requires_approval FROM credit_tasks WHERE id=$1",[req.params.taskId]);
+ if(!current.rowCount)return res.status(404).json({error:"Task not found."});
+ if(status==="completed" && current.rows[0].requires_approval){
+  const approved=await db.query("SELECT id FROM credit_approvals WHERE task_id=$1 AND decision='approve_manual_step' ORDER BY created_at DESC LIMIT 1",[req.params.taskId]);
+  if(!approved.rowCount)return res.status(409).json({error:"This task requires an explicit approval decision before it can be marked complete."});
+ }
  const result=await db.query("UPDATE credit_tasks SET status=$1,completion_note=$2,updated_at=now() WHERE id=$3 RETURNING id,case_id,title,status,requires_approval,completion_note,updated_at",[status,note,req.params.taskId]);
- if(!result.rowCount)return res.status(404).json({error:"Task not found."});
  await audit(db,result.rows[0].case_id,"task_status_changed",{taskId:result.rows[0].id,status});res.json({task:result.rows[0]});
 }));
 router.post("/tasks/:taskId/approval",asyncRoute(async(req,res)=>{
  const decision=req.body?.decision;if(!["approve_manual_step","request_changes"].includes(decision))return res.status(400).json({error:"Choose approve_manual_step or request_changes."});
- const note=String(req.body?.note||"").trim().slice(0,1000),db=getPool(),task=await db.query("SELECT id,case_id FROM credit_tasks WHERE id=$1",[req.params.taskId]);
+ const note=String(req.body?.note||"").trim().slice(0,1000),db=getPool(),task=await db.query("SELECT id,case_id,requires_approval FROM credit_tasks WHERE id=$1",[req.params.taskId]);
  if(!task.rowCount)return res.status(404).json({error:"Task not found."});
+ if(!task.rows[0].requires_approval)return res.status(400).json({error:"This task does not require an approval record."});
  const result=await db.query("INSERT INTO credit_approvals(case_id,task_id,decision,note) VALUES($1,$2,$3,$4) RETURNING id,decision,note,created_at",[task.rows[0].case_id,task.rows[0].id,decision,note]);
  await audit(db,task.rows[0].case_id,"approval_recorded",{taskId:task.rows[0].id,decision});
  res.status(201).json({approval:result.rows[0],note:"Approval records your manual next step only. No letter is signed or sent and no external account is changed."});
