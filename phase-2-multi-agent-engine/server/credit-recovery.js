@@ -27,10 +27,12 @@ export function validateDocumentPayload(payload) {
  if(!payload || typeof payload!=="object") return {ok:false,error:"Choose a document to upload."};
  const filename=typeof payload.filename==="string"?payload.filename.trim():"";
  const mimeType=payload.mimeType, base64=payload.base64;
- if(!filename || filename.length>180 || /[\\/\\0]/.test(filename)) return {ok:false,error:"Invalid file name."};
+ if(!filename || filename.length>180 || filename.includes("/") || filename.includes("\\") || filename.includes("\0")) return {ok:false,error:"Invalid file name."};
  if(!ALLOWED_MIME_TYPES.has(mimeType)) return {ok:false,error:"Only PDF, JPG, and PNG documents are accepted."};
  if(typeof base64!=="string" || base64.length>Math.ceil(MAX_DOCUMENT_BYTES*4/3)+8 || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) return {ok:false,error:"Invalid or oversized file data."};
  const bytes=Buffer.from(base64,"base64");
+ const signatureOk = mimeType==="application/pdf" ? bytes.subarray(0,5).toString()==="%PDF-" : mimeType==="image/jpeg" ? bytes[0]===0xff && bytes[1]===0xd8 && bytes[2]===0xff : bytes.subarray(0,8).toString("hex")==="89504e470d0a1a0a";
+ if(!signatureOk) return {ok:false,error:"File contents do not match the selected document type."};
  if(!bytes.length || bytes.length>MAX_DOCUMENT_BYTES || bytes.toString("base64").replace(/=+$/,"")!==base64.replace(/=+$/,"")) return {ok:false,error:"The file is empty, invalid, or larger than 5 MB."};
  return {ok:true,filename:filename.replace(/[^A-Za-z0-9._ -]/g,"_"),mimeType,bytes};
 }
