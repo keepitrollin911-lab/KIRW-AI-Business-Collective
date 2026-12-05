@@ -104,7 +104,7 @@ router.post("/session",(req,res)=>{
 });
 router.use(asyncRoute(async(req,res,next)=>{
  if(req.path==="/health"||req.path==="/session")return next();
- const expected=process.env.KIRW_ADMIN_TOKEN||"",supplied=(req.headers.authorization||"").replace(/^Bearer\\s+/i,"");
+ const expected=process.env.KIRW_ADMIN_TOKEN||"",supplied=(req.headers.authorization||"").replace(/^Bearer\s+/i,"");
  if(expected.length<32||!safeEqual(supplied,expected))return res.status(401).json({error:"Sign in to access the Credit Command Center."});
  if(!getPool())return res.status(503).json({error:"Persistent database is not configured. No case or document data has been accepted."});
  await ensureSchema();next();
