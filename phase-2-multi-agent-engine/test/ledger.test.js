@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {entry,totals,backup} from "../public/gold-rush/ledger.mjs";
+test("manual sales minus expenses and refunds",()=>{const d="2026-12-06",rows=[entry("sale","19.99",d),entry("expense","3.25",d),entry("refund","2.00",d)];assert.deepEqual(totals(rows),{sales:1999,expenses:325,refunds:200,net:1474});assert.deepEqual(JSON.parse(backup([],rows)).ledger,rows)});
+test("invalid inputs rejected",()=>{for(const a of ["0","-1","1.001","1e3","NaN"])assert.throws(()=>entry("sale",a,"2026-12-06"));assert.throws(()=>entry("sale","1","2026-02-30"));assert.throws(()=>entry("unknown","1","2026-12-06"))});
