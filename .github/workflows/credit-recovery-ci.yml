@@ -27,3 +27,4 @@ jobs:
       - run: npm test
       - run: node --check phase-2-multi-agent-engine/server/index.js
       - run: node --check phase-2-multi-agent-engine/server/credit-recovery.js
+      - run: node --check phase-2-multi-agent-engine/server/content-engine.js
