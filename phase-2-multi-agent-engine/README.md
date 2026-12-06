@@ -16,3 +16,9 @@ No Payhip, Stripe, PayPal, Gmail, social publishing, or customer-data integratio
 Requires Node.js 18+. Run `npm install`, copy `.env.example` to `.env`, start with `npm start`, then open `http://localhost:3000`. Add provider credentials only to server-side `.env`. Android can open the hosted dashboard in Chrome; deploy backend to a Node-capable host.
 
 The adapter expects an OpenAI-compatible `/chat/completions` endpoint. Approval records review only; it does not publish or spend. Protect the server environment and avoid submitting sensitive customer data.
+
+## Faceless Content Money Engine
+
+Open `/content` for the rights-aware short-form content workflow. Submit a source URL, a rights basis (ownership, license, permission, or verified public domain), target platforms, and your original commentary. The engine uses the existing server-side model adapter to draft hooks, original scripts, visual plans, captions, and platform adaptations. Every completed draft requires human review before manual export.
+
+This module does not download source media, create finished video files, connect social accounts, schedule or publish posts, or guarantee monetization. Content jobs are currently held in process memory and are cleared when the service restarts. Persistent storage and platform OAuth/API integrations are separate future work.
