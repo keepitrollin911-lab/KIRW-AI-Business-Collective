@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import { createCreditRecoveryRouter } from "./credit-recovery.js";
+import { createContentRouter } from "./content-engine.js";
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,6 +34,9 @@ app.post("/api/jobs/:id/approve",(req,res)=>{const job=jobs.get(req.params.id);i
 app.get("/api/jobs/:id",(req,res)=>{const job=jobs.get(req.params.id);if(!job)return res.status(404).json({error:"Job not found"});res.json(job);});
 // Additive Credit Command Center module; Phase 2 agent routes remain intact.
 app.use("/api/credit", createCreditRecoveryRouter());
+// Additive rights-aware faceless content module; existing Phase 2 and credit routes remain intact.
+app.use("/api/content", createContentRouter({ callModel }));
+app.get("/content", (req,res)=>res.sendFile(path.join(root,"public","content","index.html")));
 app.get("/credit", (req,res)=>res.sendFile(path.join(root,"public","credit","index.html")));
 app.get("/health",(req,res)=>res.json({ok:true,service:"kirw-ai-business-collective-phase-2"}));
 app.get("*",(req,res)=>res.sendFile(path.join(root,"public","index.html")));
