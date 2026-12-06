@@ -21,9 +21,10 @@ const MAX_JOBS=100;
 const MAX_RUNNING=2;
 function getProviderConfig() { const rawKey=process.env.OPENAI_API_KEY || process.env.OPENAI_COMPAT_API_KEY || ""; const key=rawKey.trim().replace(/^[\"']|[\"']$/g,"").replace(/\s+/g,""); return {base:process.env.OPENAI_COMPAT_BASE_URL || "https://api.openai.com/v1",key,model:process.env.OPENAI_MODEL || process.env.OPENAI_COMPAT_MODEL || "gpt-4.1-mini"}; }
 import { runWithFallback } from "./zero-budget.js";
-function freeOnly(){return process.env.ALLOW_PAID_AI!=="true";}
+function freeOnly(){return process.env.ALLOW_PAID_AI!=="true" || !process.env.KIRW_OWNER_TOKEN;}
 async function callModel(systemPrompt,userPrompt){
  const cfg=getProviderConfig();
+ if(!process.env.KIRW_OWNER_TOKEN)return runWithFallback({providers:[],systemPrompt,userPrompt,freeOnly:true});
  const providers=[{...cfg,name:"primary",free:false}];
  for(const n of [1,2,3]){
  const prefix="FREE_AI_"+n+"_";
@@ -32,6 +33,17 @@ async function callModel(systemPrompt,userPrompt){
  return runWithFallback({providers,systemPrompt,userPrompt,freeOnly:freeOnly()});
 }
 app.get("/api/status",(req,res)=>{const cfg=getProviderConfig();res.json({ok:true,providerConnected:Boolean(cfg.key),freeOnly:freeOnly(),providerModel:cfg.key?cfg.model:null,approvalRequired:process.env.APPROVAL_REQUIRED!=="false",agents:agents.length,jobs:jobs.size,note:"No publishing, payment, or external account actions are enabled."});});
+function ownerGuard(req,res,next){
+ const secret=process.env.KIRW_OWNER_TOKEN;
+ if(!secret)return next();
+ const actual=Buffer.from(req.get("Authorization")||"");
+ const expected=Buffer.from("Bearer "+secret);
+ if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))return res.status(401).json({error:"Owner authorization required"});
+ next();
+}
+app.use("/api/jobs",ownerGuard);
+app.use("/api/run",ownerGuard);
+app.use("/api/content",ownerGuard);
 app.get("/api/agents",(req,res)=>res.json(agents.map(({id,name,purpose})=>({id,name,purpose}))));
 app.get("/api/jobs",(req,res)=>res.json([...jobs.values()].sort((a,b)=>b.createdAt-a.createdAt)));
 app.post("/api/run",async(req,res)=>{const {goal,evidence="",productContext=""}=req.body||{};if(!goal||typeof goal!=="string"||goal.length>4000)return res.status(400).json({error:"Provide a goal up to 4,000 characters."});if([...jobs.values()].filter(j=>j.status==="running").length>=MAX_RUNNING)return res.status(429).json({error:"Workflow capacity reached. Try again later."});if(jobs.size>=MAX_JOBS){const oldest=[...jobs.values()].find(j=>j.status!=="running");if(!oldest)return res.status(429).json({error:"Job capacity reached"});jobs.delete(oldest.id);approvals.delete(oldest.id);}const id=crypto.randomUUID();const job={id,goal,evidence:String(evidence).slice(0,8000),productContext:String(productContext).slice(0,8000),status:"running",createdAt:Date.now(),steps:[],approval:null};jobs.set(id,job);res.status(202).json({id,status:"running",message:"Workflow started. Check /api/jobs for results."});try{let carry="GOAL:\n"+goal+"\n\nUSER-PROVIDED EVIDENCE:\n"+job.evidence+"\n\nPRODUCT CONTEXT:\n"+job.productContext;for(const agent of agents){const result=await callModel(agent.prompt,carry);job.steps.push({agentId:agent.id,agentName:agent.name,mode:result.mode,provider:result.provider,failures:result.failures,output:result.content});carry+="\n\n--- "+agent.name+" OUTPUT ---\n"+result.content;}job.status="awaiting_approval";job.approval={required:process.env.APPROVAL_REQUIRED!=="false",approved:false,message:"Human review required before any external publication or spending."};approvals.set(id,false);}catch(err){job.status="error";job.error="Workflow failed; inspect server diagnostics.";}});
