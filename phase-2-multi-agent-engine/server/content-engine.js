@@ -7,7 +7,7 @@ export function validateContentRequest(body = {}) {
   let parsed;
   try { parsed = new URL(sourceUrl); } catch { return "Provide a valid source URL."; }
   if (!["http:","https:"].includes(parsed.protocol)) return "Source URL must use HTTP or HTTPS.";
-  if (!RIGHTS_BASES.has(body.rightsBasis)) return "Confirm that you own the content, have a license, have permission, or verified public-domain status.";
+  if (!RIGHTS_BASES.has(body.rightsBasis)) return "Select a valid rights basis: ownership, license, permission, or verified public domain.";
   const title = String(body.title || "").trim();
   if (title.length < 3 || title.length > 180) return "Title must be 3–180 characters.";
   const platforms = Array.isArray(body.platforms) ? [...new Set(body.platforms.map(String))] : [];
