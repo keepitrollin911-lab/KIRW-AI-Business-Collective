@@ -1,0 +1,3 @@
+import test from "node:test";import assert from "node:assert/strict";import {buildKit,inspectKit} from "../public/gold-rush/factory.mjs";
+test("specialized kits have distinct relevant content",()=>{for(const [topic,phrase,column] of [["Mobile detailing","vehicle inspection","Vehicle type"],["Content creator","licensed source footage","Rights verified"],["Digital product","break-even price","Deliverable"]]){const k=buildKit(topic);assert.ok(k.content.includes(phrase));assert.ok(k.files.find(f=>f.name==="tracker.csv").content.includes(column));assert.equal(k.quality.structuralChecksPassed,true)}});
+test("missing files fail inspection",()=>{assert.equal(inspectKit({files:[]}).structuralChecksPassed,false)});
