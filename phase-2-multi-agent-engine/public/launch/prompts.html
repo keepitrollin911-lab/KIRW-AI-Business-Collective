@@ -1,0 +1,65 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>KIRW Prompt Pack Generator</title>
+<style>html{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#081511;color:#eafff1;font:17px/1.45 system-ui}main{max-width:750px;margin:auto;padding:22px}header{border-bottom:1px solid #385a46;margin-bottom:20px}h1{color:#7cf4b6;line-height:1.1}small{color:#ebc574;font-weight:700;letter-spacing:.12em}label{display:block;margin:12px 0 4px;font-weight:650}input,select,textarea,button{font:inherit;border:1px solid #508365;border-radius:9px;padding:10px;background:#10271d;color:inherit}input,select,textarea{width:100%}textarea{min-height:400px;resize:vertical;line-height:1.55}button{background:#7cf4b6;color:#10271d;font-weight:800;min-height:46px;margin:12px 8px 0 0;cursor:pointer}button:disabled{opacity:.45}p{color:#b5d4c4}</style>
+<main><header><a href="/launch/" style="color:#7cf4b6;display:block;margin-bottom:14px">← Creator Launch Kit</a><small>KEEP IT ROLLIN WORLDWIDE</small><h1>Prompt Pack Generator</h1><p>Build a nine-prompt pack, edit it, and download it. Runs locally with no account or API key.</p></header>
+<form id="maker"><label for="track">Pack type</label><select id="track"><option value="clips">Faceless clipping</option><option value="shop">E-commerce &amp; SEO</option><option value="music">Music production</option></select>
+<label for="niche">Topic or niche</label><input id="niche" required maxlength="90" placeholder="e.g. mobile detailing">
+<label for="who">Who will buy or use this pack?</label><input id="who" required maxlength="90" placeholder="e.g. solo creators working from a phone">
+<button type="submit">Generate pack</button></form>
+<label for="pack">Editable pack</label><textarea id="pack" spellcheck="false" placeholder="Your generated pack appears here."></textarea>
+<button id="export" type="button" disabled>Download Markdown</button><button id="copy" type="button" disabled>Copy pack</button><p id="status" role="status"></p>
+<p>Before selling, test the prompts with sample inputs and replace any generic advice with examples for your buyers. This generator does not upload, grade, or publish packs.</p></main>
+<script>
+const catalog={
+clips:[
+ ['Find strong clip moments','a transcript with timestamps and reuse rights','Pick six self-contained moments ranked by clarity of payoff. Give start, end, hook, and context needed. Never invent timestamps.'],
+ ['Rewrite opening hooks','a clip transcript and intended payoff','Write five distinct opening lines under eight words. Explain which opening matches the clip best and why.'],
+ ['Storyboard a vertical clip','a selected segment and available visuals','Create a timeline for a vertical edit: opening frame, cut points, captions, and end card. Do not request visuals the creator does not own.'],
+ ['Caption for phones','a verbatim transcript and desired reading level','Break the text into short caption lines, retain meaning, and flag names or words that need verification.'],
+ ['Write search-friendly titles','a clip summary and three possible search phrases','Return five natural titles, the intent each matches, and a concise description. Do not claim unverified keyword volume.'],
+ ['Adapt four posts','the approved title, transcript, and store URL','Draft variants for TikTok, Instagram Reels, Facebook Reels, and YouTube Shorts. Include a single fitting CTA on each.'],
+ ['Check source rights','the source URL, available license, music source, and known restrictions','Make a rights checklist. Separate confirmed permission, unknowns, and material to replace before publication.'],
+ ['Turn retention into test ideas','real retention metrics and a list of prior edits','Suggest three one-variable tests. Mark what the data can and cannot establish. Never fill in missing numbers.'],
+ ['Batch a week of clips','a list of approved sources and available editing time','Build a five-post schedule with distinct viewer benefits and a review step before each upload.']
+],
+shop:[
+ ['Define a buyer problem','buyer notes and competing product examples','Describe three narrow problems, who pays to solve them, and how to test demand without buying ads.'],
+ ['Specify a digital product','a buyer problem and tools available to the creator','Outline a minimum sellable download, its included files, one sample output, and a quality checklist.'],
+ ['Map search intent','a product summary and candidate phrases','Group phrases by buyer intent. Pick one main phrase and five supporting phrases without inventing search volume.'],
+ ['Write a product page','a list of verified features, formats, limitations and price','Write a product title, SEO description, first paragraph, what is included, and FAQ. Do not add unverified claims.'],
+ ['Draft a demo script','a product file and buyer task','Write a 20-second vertical demo with a specific example, on-screen text and one CTA.'],
+ ['Draft product image text','the product title and confirmed benefits','Give three cover text treatments and concise image alt text describing the actual design.'],
+ ['Price a bundle','real prices, known fees and candidate bundles','Return comparison math and assumptions. Distinguish listed revenue from net revenue and mark missing inputs.'],
+ ['Check a listing','product copy and a list of files actually included','Flag any mismatches and rewrite only claims unsupported by the delivery files.'],
+ ['Review funnel metrics','real clicks, orders, refunds and spend by source','Compute rates where denominators are provided, explain missing evidence, and propose the next single test.']
+],
+music:[
+ ['Brief an original loop','mood, tempo range and instruments available','Draft an original loop brief with tempo, key, sound palette, and a four-bar arrangement. Do not imitate a named artist.'],
+ ['Map a beat arrangement','BPM, sections and intended video length','Give a bar-by-bar intro, groove, switch, and ending with timestamps using the supplied tempo.'],
+ ['Develop a drum pattern','tempo, time signature and kit sounds','Give a step grid for kick, snare and hats plus two variations and velocity suggestions.'],
+ ['Build a bass part','a chord progression and target energy','Suggest an original bass rhythm and note choices that support each chord.'],
+ ['Prepare a mix review','a track list and observed mix problems','Prioritize review of headroom, timing, masking, and export checks. Do not claim you heard audio without access.'],
+ ['List assets and rights','a list of synths, samples, loops and permissions','Prepare a provenance and licensing checklist with unknowns marked. Do not infer transferable rights.'],
+ ['Export a pack','the actual project tracks and intended buyers','Plan clean file names, formats, stems, loop length notes and preview files.'],
+ ['Draft the beat-pack listing','verified track count, BPM, formats, and license terms','Write honest listing copy and plain-language license summary without promising rights not supplied.'],
+ ['Script a beat preview','an approved beat, timestamps, and actual product link','Write a short preview plan with on-screen text, one CTA, and a distinct edit for clips versus the listing page.']
+]};
+const $=x=>document.getElementById(x),field=$('pack'),state=$('status');
+function toggle(){const empty=!field.value.trim();$('export').disabled=empty;$('copy').disabled=empty}
+$('maker').onsubmit=e=>{
+ e.preventDefault();const niche=$('niche').value.trim(), who=$('who').value.trim(), track=$('track');
+ if(!niche||!who){state.textContent='Enter a topic and an audience.';return}
+ const name=track.selectedOptions[0].text+' Prompt Pack: '+niche;
+ const parts=catalog[track.value].map(([title,input,task],i)=>
+  '## '+(i+1)+'. '+title+'\n\nYou are assisting '+who+' with '+niche+'.\n\nInput needed: '+input+'.\n[PASTE INPUT HERE]\n\nTask: '+task+'\n\nIf critical input is missing, ask up to two questions before drafting. Label assumptions and end with one concrete quality check.');
+ field.value=['# '+name,'**For:** '+who,'Copy one prompt into your AI app, replace the bracketed input, and review the output before using it.',...parts].join('\n\n---\n\n');
+ toggle();state.textContent='Nine prompts generated. Edit or download your pack.';
+};
+field.oninput=toggle;
+$('export').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([field.value],{type:'text/markdown;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;
+ a.download='kirw-'+$('track').value+'-'+($('niche').value.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'custom')+'-prompts.md';a.click();
+ setTimeout(()=>URL.revokeObjectURL(url),1000);state.textContent='Pack exported.';
+};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(field.value);state.textContent='Copied.'}catch{field.focus();field.select();state.textContent='Text selected. Use your device’s Copy command.'}};
+</script></html>
