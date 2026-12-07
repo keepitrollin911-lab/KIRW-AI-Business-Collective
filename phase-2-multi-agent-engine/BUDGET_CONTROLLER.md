@@ -1,0 +1,12 @@
+# Phase 4.4 — Treasury controller
+Default: no paid usage. No account upgrades, payment initiation, auto-refills or credit purchases are implemented.
+
+Limits: $100 cumulative startup reservation/expense ledger; $1 AI reservations per Pacific calendar day. Free configured providers first, then approved paid fallback, then local templates. The only permitted paid endpoint/model is https://api.openai.com/v1 / gpt-4.1-mini-2025-04-14, with at most 64,000 UTF-8 prompt bytes and 1,200 output tokens. Each attempt reserves 10 cents before sending, even if it fails. No automatic release or refund; this intentionally overestimates ordinary charges. Verify provider pricing before enabling and reconcile against provider billing. The controller limits its own reservations, not actual invoice totals or activity outside this application; external spending must be manually recorded. Do not double-count prepaid credits and their subsequent usage.
+
+## Owner activation (not performed by this change)
+- Keep ALLOW_PAID_AI unset/false until the owner approves activation.
+- Configure KIRW_OWNER_TOKEN privately; use a dedicated provider project key and provider-side spending protections. Disable auto-refills at the provider yourself.
+- Provision a persistent, backed-up filesystem with exclusive access by one server instance. Do not use ephemeral free Render storage. Set KIRW_BUDGET_FILE to an absolute path on that filesystem. For a genuinely new ledger only, initialize a file with mode 0600 and content {"version":1,"entries":[],"approvals":[]}. Never recreate a missing ledger to resume spending: restore and reconcile the backup first. Set KIRW_BUDGET_DURABLE=true only after verifying persistence. A stale .lock file following a crash blocks reservations; inspect and reconcile before clearing it.
+- Set OPENAI_MODEL=gpt-4.1-mini-2025-04-14, OPENAI_COMPAT_BASE_URL=https://api.openai.com/v1 and ALLOW_PAID_AI=true only after approval. No storage or hosting purchase is required for the existing free-only mode.
+- Open /budget.html, authenticate and explicitly approve a daily allowance (0–100 cents). Daily approval is not renewed automatically. Revoking stops future reservations, not in-flight requests. Record outside expenses separately. Requests are assigned to the day of reservation.
+- The limits are not guarantees of provider billing: pricing changes, taxes, externally used keys and misclassified free providers are outside this controller. Never classify metered paid services as free. Keep paid mode disabled if prices or durability cannot be verified.

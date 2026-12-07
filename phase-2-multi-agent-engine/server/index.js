@@ -21,7 +21,9 @@ const MAX_JOBS=100;
 const MAX_RUNNING=2;
 function getProviderConfig() { const rawKey=process.env.OPENAI_API_KEY || process.env.OPENAI_COMPAT_API_KEY || ""; const key=rawKey.trim().replace(/^[\"']|[\"']$/g,"").replace(/\s+/g,""); return {base:process.env.OPENAI_COMPAT_BASE_URL || "https://api.openai.com/v1",key,model:process.env.OPENAI_MODEL || process.env.OPENAI_COMPAT_MODEL || "gpt-4.1-mini"}; }
 import { runWithFallback } from "./zero-budget.js";
-function freeOnly(){return process.env.ALLOW_PAID_AI!=="true" || !process.env.KIRW_OWNER_TOKEN;}
+import { createBudget } from "./budget.js";
+const budget=createBudget({file:process.env.KIRW_BUDGET_FILE,enabled:process.env.ALLOW_PAID_AI==="true"&&process.env.KIRW_BUDGET_DURABLE==="true"&&Boolean(process.env.KIRW_OWNER_TOKEN)});
+function freeOnly(){return budget.status().availableTodayCents<10;}
 async function callModel(systemPrompt,userPrompt){
  const cfg=getProviderConfig();
  if(!process.env.KIRW_OWNER_TOKEN)return runWithFallback({providers:[],systemPrompt,userPrompt,freeOnly:true});
@@ -30,7 +32,7 @@ async function callModel(systemPrompt,userPrompt){
  const prefix="FREE_AI_"+n+"_";
  if(process.env[prefix+"CONFIRMED_FREE"]==="true" && process.env[prefix+"BASE_URL"] && process.env[prefix+"MODEL"])providers.push({name:"free-"+n,free:true,base:process.env[prefix+"BASE_URL"],model:process.env[prefix+"MODEL"],key:process.env[prefix+"KEY"]});
  }
- return runWithFallback({providers,systemPrompt,userPrompt,freeOnly:freeOnly()});
+ return runWithFallback({providers,systemPrompt,userPrompt,freeOnly:freeOnly(),reservePaid:budget.reserve});
 }
 app.get("/api/status",(req,res)=>{const cfg=getProviderConfig();res.json({ok:true,providerConnected:Boolean(cfg.key),freeOnly:freeOnly(),providerModel:cfg.key?cfg.model:null,approvalRequired:process.env.APPROVAL_REQUIRED!=="false",agents:agents.length,jobs:jobs.size,note:"No publishing, payment, or external account actions are enabled."});});
 function ownerGuard(req,res,next){
@@ -41,6 +43,10 @@ function ownerGuard(req,res,next){
  if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))return res.status(401).json({error:"Owner authorization required"});
  next();
 }
+app.use("/api/budget",(req,res,next)=>{if(!process.env.KIRW_OWNER_TOKEN)return res.status(403).json({error:"Owner authentication must be configured"});return ownerGuard(req,res,next)});
+app.get("/api/budget",(req,res)=>res.json(budget.status()));
+app.post("/api/budget/approve",(req,res)=>{try{if(req.body?.confirm!==true)throw Error("Explicit approval required");res.json(budget.approve(req.body.cents))}catch(e){res.status(400).json({error:e.message})}});
+app.post("/api/budget/external",(req,res)=>{try{if(req.body?.confirm!==true)throw Error("Explicit confirmation required");res.json(budget.recordExternal(req.body.cents))}catch(e){res.status(400).json({error:e.message})}});
 app.use("/api/jobs",ownerGuard);
 app.use("/api/run",ownerGuard);
 app.use("/api/content",ownerGuard);
