@@ -10,3 +10,6 @@ See the README in each phase folder. Phase 1 runs as a local browser dashboard. 
 
 ## Security
 Never commit `.env`, API keys, passwords, customer personal data, or payment data. Keep approval enabled. The starter does not publish content, message customers, spend money, or guarantee revenue. Live integrations and deployment must be separately configured and verified.
+
+### Creator Launch Kit
+Open **Creator Launch** from the Matrix dashboard or visit `/launch/`. The prompt generator works without a key. The owner's campaign is imported as a KIRW Launch Kit JSON file and stored in the current browser; it is not committed or sent to the server. The kit previews the MP4 and WAV and provides the SEO copy. Store publishing, posting, and ad spending remain manual.
