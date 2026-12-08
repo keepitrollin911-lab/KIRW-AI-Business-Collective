@@ -70,3 +70,22 @@ test("scheduler HTTP owner gate and legacy memory mode",async t=>{
  assert.equal(res.status,200);assert.equal((await res.json()).enabled,true);
  const status=await (await fetch(url,{headers})).json();assert.equal(status.paused,true);assert.equal(status.apiBudgetCents,0);
 });
+
+test("scheduler diagnostics distinguish disabled, blocked, idle, ready and cooldown",()=>{
+ const s=fresh(),report=(at=now,d=true)=>schedulerReport(s,{durable:d,now:at});
+ assert.equal(report().state,"disabled");
+ configureTaskScheduler(s,{enabled:true,confirmLocal:true},{durable,now});
+ assert.equal(report().state,"blocked");
+ assert.ok(report().blockers.includes("Master pause active"));
+ s.paused=false;assert.equal(report().state,"idle");
+ assert.equal(report(now,false).state,"blocked");
+ addSchedule(s,{scope:"digital",startNow:true},now);
+ assert.equal(report().state,"ready");assert.deepEqual(report().eligibleKinds,["schedule"]);
+ const schedule=s.schedules[0];schedule.topic="x".repeat(101);
+ assert.equal(taskSchedulerTick(s,{durable,now}).state,"retry_backoff");
+ assert.equal(report().state,"cooldown");assert.deepEqual(report().cooldowns,[{kind:"schedule",until:now+300000}]);
+ assert.deepEqual(report().eligibleKinds,[]);
+ assert.equal(report(now+300000).state,"ready");
+ s.taskScheduler.dispatches=24;assert.equal(report().state,"blocked");
+ assert.deepEqual(report().eligibleKinds,[]);
+});
