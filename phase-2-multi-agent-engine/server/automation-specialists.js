@@ -11,7 +11,7 @@ const definitions=[
 ["media-specialist","Media Production Specialist",media,[],o=>result("draft_ready","Original poster, soundtrack and planned text available.",{assets:o.production?.assets||[],durationSeconds:o.production?.durationSeconds||0})],
 ["caption-specialist","Caption & Accessibility Specialist",media.filter(x=>x!=="music"),["media-specialist"],o=>result("draft_ready","Planned caption cues available; no speech transcript verified.",{cueCount:o.production?.captions?.length||0})],
 ["product-packaging","Product Packaging Specialist",all,[],o=>{const seller=sellerPackage(o),buyer=["business","prompts"].includes(o.artifacts.format)?buyerPackage(o):null;return result("draft_ready","Archive file structure prepared; buyer files require review.",{sellerFiles:seller.files.map(f=>f.name),buyerFiles:buyer?.files.map(f=>f.name)||[]});}],
-["rights-specialist","Rights & Quality Specialist",all,["product-packaging"],o=>{const q=inspectOutput(o);return result(q.failures?"blocked":"review_required","Rule checks completed; independent rights and factual review required.",{checks:q.checks.length,failures:q.failures});}],
+["rights-specialist","Rights & Quality Specialist",all,["product-packaging"],(o,s,handoffs)=>{const q=inspectOutput(o);return result(q.failures?"blocked":"review_required","Rule checks completed; independent rights and factual review required.",{checks:q.checks.length,failures:q.failures,packagingFileCount:handoffs[0]?.data?.sellerFiles?.length||0});}],
 ["storefront-specialist","Storefront Operations Specialist",["digital","prompts","apps"],["rights-specialist"],o=>result("blocked",o.artifacts.buyerFiles.length?"Reviewed ZIP, approved price and authorized storefront upload required.":"No finished buyer software files exist.",{buyerFileCount:o.artifacts.buyerFiles.length})],
 ["distribution-specialist","Distribution & Scheduling Specialist",all,["rights-specialist"],o=>result("draft_ready","Organic campaign handoff available; no publication authorized.",{channels:o.channels,planCharacters:o.artifacts.organicPlan.length})],
 ["customer-service","Customer Fulfillment Specialist",["digital","prompts","apps","freelance","teaching","ugc","music"],["rights-specialist"],()=>result("blocked","No verified orders or authorized delivery adapter.",{required:["verified purchase","exact deliverable","delivery receipt","support path"]})],
@@ -26,8 +26,9 @@ export function executeSpecialists(output,state){
  for(const [id,name,divisionIds,dependsOn,work] of definitions){
   if(!divisionIds.includes(output.id))continue;
   const blocked=dependsOn.some(dep=>{const r=results.find(x=>x.id===dep);return !r||r.state==="blocked"||r.state==="error";});
-  let value;if(blocked)value=result("blocked","Required upstream task blocked.");else{try{value=work(output,state);}catch{value=result("error","Specialist task failed; review needed.");}}
-  results.push({id,name,dependsOn,...value,mode:"local_rule_worker",costCents:0,externalActions:0});
+  const handoffs=dependsOn.map(dep=>{const r=results.find(x=>x.id===dep);return {from:dep,state:r?.state||"missing",data:r?.data||{}};});
+  let value;if(blocked)value=result("blocked","Required upstream task blocked.");else{try{value=work(output,state,handoffs);}catch{value=result("error","Specialist task failed; review needed.");}}
+  results.push({id,name,dependsOn,handoffs:handoffs.map(({from,state})=>({from,state})),...value,mode:"local_rule_worker",costCents:0,externalActions:0});
  }
  return results;
 }
