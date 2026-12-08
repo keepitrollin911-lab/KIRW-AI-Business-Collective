@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id),svgNS="http://www.w3.org/2000/svg";
 let token="",snapshot=null,publicStatus=null,selected=null,epoch=0,busy=false,acting=false;
 const set=(id,v)=>{$(id).textContent=v??"—"};
 const notice=v=>set("notice",v);
+function clearDetails(){selected=null;for(const id of ["detailDialog","goDialog"]){if($(id).open)$(id).close();} $("detailBody").replaceChildren();$("topic").value="";$("confirmGo").checked=false;notice("");}
 function element(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el}
 function rows(id,entries){$(id).replaceChildren(...entries.map(([key,val,cls])=>{const d=element("div");d.append(element("dt",key),element("dd",val??"—",cls));return d}))}
 function list(id,values,empty){$(id).replaceChildren(...(values.length?values:[empty]).map(v=>element("li",v)))}
@@ -44,23 +45,23 @@ function render(){
  $("signals").replaceChildren(...featured.map(id=>{const a=s?.workforceCoordination?.metrics?.find(x=>x.id===id);const b=element("button",a?a.name+" · "+count(a.tasks)+" tasks":human(id));b.type="button";b.disabled=!a;b.onclick=()=>openRole(id);return b}));
 }
 async function refresh(){
- if(busy||acting)return;busy=true;const generation=epoch;
+ if(busy||acting)return;busy=true;const generation=epoch;render();
  try{publicStatus=await request("/api/status");}catch{publicStatus=null;}
  try{if(token){const result=await api("/status");if(generation===epoch){if(!ownerView(result))throw Error("Unexpected automation response.");snapshot=result;set("connection","Owner connected");set("lastChecked","Checked "+new Date().toLocaleTimeString());}}else{snapshot=null;set("connection","Connect with owner token for live controls.");set("lastChecked","Public status only.");}}
- catch(e){if(generation===epoch){snapshot=null;if(e.status===401)token="";set("connection",e.message);set("lastChecked","Owner data unavailable; controls locked.");}}
- finally{busy=false;render();if(generation!==epoch)refresh();}
+ catch(e){if(generation===epoch){snapshot=null;clearDetails();if(e.status===401)token="";set("connection",e.message);set("lastChecked","Owner data unavailable; controls locked.");}}
+ finally{busy=false;render();if(generation!==epoch)refresh();else if(selected&&$("detailDialog").open)openDivision(selected);}
 }
 function openDivision(id){
  selected=id;const n=nodes.find(x=>x.id===id),d=snapshot?.integrationCommand?.divisions?.find(x=>x.id===id);
  set("detailTitle",n.label);$("detailBody").replaceChildren();detail("Status",d?d.enabled?"Enabled for local drafts":"Disabled":"Owner access required");
  if(d){detail("Channels",(d.channels||[]).join(", "));const a=snapshot.workforceCoordination?.divisions?.find(x=>x.id===id);if(a){detail("Retained runs",count(a.runs));detail("Latest review exceptions",count(a.reviewRequired));}const rec=snapshot.workforce?.latestRecommendations?.find(x=>x.division===id);if(rec)detail("Master Commander",human(rec.action));}
- $("divisionToggle").hidden=!d;$("divisionToggle").textContent=d?.enabled?"Disable division":"Enable division";$("divisionToggle").disabled=acting;$("divisionRun").hidden=!d;$("divisionRun").disabled=!d?.enabled||snapshot?.paused!==false||acting;dialog("detailDialog");
+ $("divisionToggle").hidden=!d;$("divisionToggle").textContent=d?.enabled?"Disable division":"Enable division";$("divisionToggle").disabled=acting||busy;$("divisionRun").hidden=!d;$("divisionRun").disabled=!d?.enabled||snapshot?.paused!==false||acting||busy;dialog("detailDialog");
 }
 function openRole(id){selected=null;$("divisionToggle").hidden=$("divisionRun").hidden=true;const a=snapshot?.workforceCoordination?.metrics?.find(x=>x.id===id);set("detailTitle",a?.name||human(id));$("detailBody").replaceChildren();if(a){detail("Retained tasks",count(a.tasks));detail("Drafts / passed checks",count(a.drafts)+" / "+count(a.checks));detail("Exceptions",count(a.exceptions))}dialog("detailDialog")}
 async function act(fn,success){
- if(acting||busy||!snapshot||!token)return;acting=true;render();try{await fn();notice(success);}catch(e){notice(e.message+" Refresh before retrying if execution is uncertain.");}finally{acting=false;await refresh();if(selected&&$("detailDialog").open)openDivision(selected);}
+ if(acting||busy||!snapshot||!token){notice("Refresh in progress or owner access required; no action sent.");return;}acting=true;render();try{await fn();notice(success);}catch(e){notice(e.message+" Refresh before retrying if execution is uncertain.");}finally{acting=false;await refresh();if(selected&&$("detailDialog").open)openDivision(selected);}
 }
-$("refresh").onclick=()=>refresh();$("connect").onclick=()=>{if(token){epoch++;token="";snapshot=null;selected=null;if($("detailDialog").open)$("detailDialog").close();$("connect").textContent="Owner access";render();refresh();}else dialog("authDialog")};
+$("refresh").onclick=()=>refresh();$("connect").onclick=()=>{if(token){epoch++;token="";snapshot=null;clearDetails();$("connect").textContent="Owner access";render();refresh();}else dialog("authDialog")};
 $("authForm").onsubmit=e=>{e.preventDefault();token=$("ownerToken").value.trim();$("ownerToken").value="";epoch++;snapshot=null;$("connect").textContent="Disconnect";$("authDialog").close();render();refresh();};
 for(const b of document.querySelectorAll("[data-close]"))b.onclick=()=>$(b.dataset.close).close();
 $("showRoster").onclick=()=>{selected=null;$("divisionToggle").hidden=$("divisionRun").hidden=true;set("detailTitle","Configured workforce");$("detailBody").replaceChildren();for(const a of ["Research","Product","Creative","Growth","Sales","Quality"])detail(a+" Agent","Original sequential agent profile");for(const a of snapshot?.workforce?.specialists||[]){const m=snapshot?.workforceCoordination?.metrics?.find(x=>x.id===a.id);detail(a.name,count(a.divisionIds?.length)+" eligible divisions · "+count(m?.tasks)+" retained tasks");}dialog("detailDialog")};
@@ -68,5 +69,5 @@ $("divisionToggle").onclick=()=>{const id=selected,d=snapshot?.integrationComman
 $("divisionRun").onclick=()=>{const id=selected,d=snapshot?.integrationCommand?.divisions?.find(x=>x.id===id);if(d?.enabled&&!snapshot.paused&&confirm("Generate local drafts for "+d.name+"? No external publishing or spending."))act(()=>api("/run",{method:"POST",body:{scope:id,key:crypto.randomUUID()}}),"Local run accepted.");};
 $("pause").onclick=()=>{if(confirm("Pause master automation?"))act(()=>api("/pause",{method:"POST",body:{paused:true}}),"Master automation paused.");};
 $("go").onclick=()=>{if(!ownerView(snapshot)?.canGo)return;$("confirmGo").checked=false;$("topic").value="";dialog("goDialog");};
-$("goForm").onsubmit=e=>{e.preventDefault();if(!$("confirmGo").checked||!ownerView(snapshot)?.canGo||busy||acting)return;const topic=$("topic").value.trim();$("goDialog").close();act(()=>api("/master-go",{method:"POST",body:{confirmLocal:true,key:crypto.randomUUID(),topic}}),"Master GO accepted: local drafts only.");};
+$("goForm").onsubmit=e=>{e.preventDefault();if(!$("confirmGo").checked||!ownerView(snapshot)?.canGo)return;if(busy||acting){notice("Refresh in progress; no Master GO request sent. Retry after refresh.");return;}const topic=$("topic").value.trim();$("goDialog").close();act(()=>api("/master-go",{method:"POST",body:{confirmLocal:true,key:crypto.randomUUID(),topic}}),"Master GO accepted: local drafts only.");};
 render();refresh();setInterval(()=>{if(!document.hidden)refresh()},30000);

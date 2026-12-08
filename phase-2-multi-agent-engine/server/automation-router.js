@@ -50,7 +50,11 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.get("/accounts/pinterest",async(req,res)=>res.json(await verifyPinterest({token:pinterestToken})));
  router.get("/integrations",wrap(s=>command(s)));
  router.patch("/divisions/:id",wrap((s,req)=>setDivision(s,req.params.id,req.body?.enabled)));
- router.post("/master-go",wrap((s,req)=>{if(req.body?.confirmLocal!==true)throw Error("Invalid Master GO: explicit local-only confirmation required");if(!command(s).master.canRunLocal)throw Error("Invalid Master GO: no enabled divisions");const {key,topic}=req.body;pause(s,false);const {outputs,...result}=execute(s,{scope:"all",topic,key});return result;}));
+ router.post("/master-go",wrap((s,req)=>{if(req.body?.confirmLocal!==true)throw Error("Invalid Master GO: explicit local-only confirmation required");const {key,topic}=req.body;
+ const existing=s.runs.find(r=>r.key===key);
+ if(existing){if(existing.scope!=="all"||(topic!==undefined&&(typeof topic!=="string"||topic.length>100))||existing.topic!==(topic??"").trim())throw Error("Request key already used for another input");const {outputs,...result}=existing;return result;}
+ if(!command(s).master.canRunLocal)throw Error("Invalid Master GO: no enabled divisions");
+ pause(s,false);const {outputs,...result}=execute(s,{scope:"all",topic,key});return result;}));
  router.post("/pause",wrap((s,req)=>{pause(s,req.body?.paused);return status(s,store.mode)}));
  router.post("/schedules",wrap((s,req)=>addSchedule(s,req.body||{})));
  router.patch("/schedules/:id",wrap((s,req)=>toggleSchedule(s,req.params.id,req.body?.enabled)));
