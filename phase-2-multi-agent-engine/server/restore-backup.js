@@ -1,0 +1,3 @@
+import {readFile} from "node:fs/promises";import {createAutomationStore} from "./automation-store.js";import {restoreEmptyState} from "./automation-backup.js";
+if(process.argv.length!==4||process.argv[3]!=="--confirm-empty-destination"||!process.env.KIRW_AUTOMATION_DATABASE_URL)throw Error("Provide backup file, --confirm-empty-destination and destination database URL");
+const backup=JSON.parse(await readFile(process.argv[2],"utf8"));const store=createAutomationStore({connectionString:process.env.KIRW_AUTOMATION_DATABASE_URL});try{await store.transact(s=>restoreEmptyState(s,backup));console.log("Restored into empty database; automation paused")}finally{await store.close()}
