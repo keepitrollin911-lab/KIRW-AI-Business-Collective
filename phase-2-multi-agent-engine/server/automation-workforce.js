@@ -27,7 +27,7 @@ export function workforceCoordination(s){
   return {id:d.id,name:d.name,manager:"Local division coordinator",enabled:divisionEnabled(s,d.id),runs:history.length,latestRunId:latest?.runId||null,reviewRequired:latest?(latest.output.specialists||[]).filter(t=>["blocked","review_required","error"].includes(t.state)).length:0};
  });
  const knowledge=rows.slice(0,60).map(r=>({runId:r.runId,division:r.division,at:r.at,researchState:r.output.enrichment?.research?.status||"not_observed",provider:r.output.enrichment?.intelligence?.provider||null,qualityFailures:r.output.quality?.failures??null,taskStates:(r.output.specialists||[]).map(t=>({id:t.id,state:t.state}))}));
- const recovery=rows.filter(r=>(r.output.specialists||[]).some(t=>t.state==="error")).slice(0,60).map(r=>({runId:r.runId,division:r.division,retryEligible:!s.paused&&divisionEnabled(s,r.division)&&!r.output.specialistRetryAt}));
+ const recovery=rows.filter(r=>(r.output.specialists||[]).some(t=>t.state==="error")).slice(0,60).map(r=>({runId:r.runId,division:r.division,retryEligible:!s.paused&&divisionEnabled(s,r.division)&&r.output.specialistRetryAt===undefined}));
  return {metrics,divisions,knowledge,recovery,providers:providerPerformance(s),preferredProvider:preferredProvider(s),externalActions:false,mode:"local_rule_coordination",history:"retained runs only"};
 }
 export function retrySpecialists(s,runId,division,now=Date.now()){
