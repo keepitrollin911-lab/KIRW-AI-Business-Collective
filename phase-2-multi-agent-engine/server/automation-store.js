@@ -10,6 +10,17 @@ export function createAutomationStore({connectionString=""}={}){
  // Avoid process exit on an idle connection error. Requests report storage unavailable.
  pool.on("error",()=>console.error("Automation database connection unavailable"));
  let init;
- function ready(){if(!init)init=pool.query("CREATE TABLE IF NOT EXISTS kirw_automation_state (id integer PRIMARY KEY CHECK (id=1), state jsonb NOT NULL)").then(()=>pool.query("INSERT INTO kirw_automation_state(id,state) VALUES(1,$1::jsonb) ON CONFLICT DO NOTHING",[JSON.stringify(fresh())])).catch(e=>{init=null;throw e;});return init;}
+ // Serialize schema initialization across independent pools/processes.
+ async function initialize(){
+  const client=await pool.connect();
+  try{
+   await client.query("BEGIN");
+   await client.query("SELECT pg_advisory_xact_lock(1263096407,1)");
+   await client.query("CREATE TABLE IF NOT EXISTS kirw_automation_state (id integer PRIMARY KEY CHECK (id=1), state jsonb NOT NULL)");
+   await client.query("INSERT INTO kirw_automation_state(id,state) VALUES(1,$1::jsonb) ON CONFLICT DO NOTHING",[JSON.stringify(fresh())]);
+   await client.query("COMMIT");
+  }catch(e){await client.query("ROLLBACK").catch(()=>{});throw e;}finally{client.release();}
+ }
+ function ready(){if(!init)init=initialize().catch(e=>{init=null;throw e;});return init;}
  return {mode:"postgres",async transact(fn){await ready();const client=await pool.connect();try{await client.query("BEGIN");const q=await client.query("SELECT state FROM kirw_automation_state WHERE id=1 FOR UPDATE");const state=q.rows[0].state;if(state.version!==1)throw Error("Unsupported automation schema");const result=fn(state);await client.query("UPDATE kirw_automation_state SET state=$1::jsonb WHERE id=1",[JSON.stringify(state)]);await client.query("COMMIT");return result;}catch(e){await client.query("ROLLBACK").catch(()=>{});throw e;}finally{client.release();}},close:()=>pool.end()};
 }
