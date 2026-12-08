@@ -52,7 +52,7 @@ test("Matrix browser-logic harness: 15 clickable nodes, owner connect, 30-role i
   await wait(()=>s.runs.length===1&&!$("pause").disabled);
   assert.equal(s.runs[0].outputs.length,15);$("pause").onclick();await wait(()=>s.paused&&!$("go").disabled);
   buttons[0].onclick();$("divisionToggle").onclick();
-  await wait(()=>s.disabledDivisions?.includes("digital")&&!$("divisionToggle").disabled);
+  await wait(()=>s.disabledDivisions?.includes("digital")&&buttons[0].dataset.state==="disabled"&&!$("divisionToggle").disabled);
   assert.equal(buttons[0].dataset.state,"disabled");
   deny=true;$("refresh").onclick();await wait(()=>$("roles").textContent==="—"&&$("go").disabled);
   assert.equal($("detailDialog").open,false);assert.equal($("detailBody").children.length,0);
