@@ -10,6 +10,7 @@ import {readiness,reviewBuyer,exportArchive,findOutput,buyerPackage} from "./aut
 import {storefront,verifyPayhip,prepareListing,recordListingLink,retireListing,listingStatus} from "./automation-storefront.js";
 import {platforms,prepareDistribution,distributionStatus,reviewDistribution,reportPosted,cancelDistribution} from "./automation-distribution.js";
 import {executeSpecialists} from "./automation-specialists.js";
+import {revenueReport} from "./automation-revenue.js";
 import {webhookEnabled,authenticateEvent,parseEvent,ingestEvent,orderStatus,orderCapacity} from "./automation-orders.js";
 export function createAutomationRouter({token="",connectionString="",intervalMs=30000,researchEnabled=false,ollamaModel="",compatibleModel="",ffmpegEnabled=false,youtubeToken="",payhipApiKey="",payhipHookSecret="",payhipIngestionEnabled=false,storeOverride=null}={}){
  const router=express.Router(),store=storeOverride||createAutomationStore({connectionString});
@@ -26,7 +27,8 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
   next();
  });
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
- router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s),platforms,distribution:distributionStatus(s),orderIngestion:{enabled:enabled(),configured:configured(),durable:hookConfig.durable,databaseReachable:hookConfig.durable,capacity:orderCapacity(s)},orders:orderStatus(s)})));
+ router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s),platforms,distribution:distributionStatus(s),orderIngestion:{enabled:enabled(),configured:configured(),durable:hookConfig.durable,databaseReachable:hookConfig.durable,capacity:orderCapacity(s)},orders:orderStatus(s),revenue:revenueReport(s,{durable:hookConfig.durable,ingestionEnabled:enabled()})})));
+ router.get("/revenue",wrap(s=>revenueReport(s,{durable:hookConfig.durable,ingestionEnabled:enabled()})));
  router.get("/orders/readiness",wrap(s=>({enabled:enabled(),configured:configured(),durable:hookConfig.durable,databaseReachable:hookConfig.durable,capacity:orderCapacity(s),liveEventVerified:false})));
  router.post("/pause",wrap((s,req)=>{pause(s,req.body?.paused);return status(s,store.mode)}));
  router.post("/schedules",wrap((s,req)=>addSchedule(s,req.body||{})));
