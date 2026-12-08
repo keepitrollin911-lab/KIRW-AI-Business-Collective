@@ -31,8 +31,14 @@ function candidates(s,p,now){
  return {due,retries,operation};
 }
 export function schedulerReport(s,{durable=false,now=Date.now()}={}){
- const p=daily(s,now),q=candidates(s,p,now);
- return {enabled:p.enabled,durable,paused:s.paused,ready:durable&&activeDivisions(s).length>0,dispatches:p.dispatches,dailyLimit:LIMIT,remaining:Math.max(0,LIMIT-p.dispatches),day:p.day,queued:{scheduled:q.due.length,operations:Number(Boolean(q.operation)),specialistRetries:q.retries.length},divisionLoads:p.divisionLoads,history:p.history,spendingEnabled:false,apiBudgetCents:0,externalActions:false,mode:"local_only",blockers:[...(!durable?["Durable storage required"]:[]),...(s.paused?["Master pause active"]:[]),...(p.dispatches>=LIMIT?["Daily dispatch limit reached"]:[])]};
+ const p=daily(s,now),q=candidates(s,p,now),enabledDivisions=activeDivisions(s).length;
+ const queued={scheduled:q.due.length,operations:Number(Boolean(q.operation)),specialistRetries:q.retries.length};
+ const counts=[queued.scheduled,queued.operations,queued.specialistRetries];
+ const cooldowns=kinds.filter(kind=>(p.cooldown[kind]||0)>now).map(kind=>({kind,until:p.cooldown[kind]}));
+ const eligible=kinds.filter((kind,i)=>counts[i]>0&&(p.cooldown[kind]||0)<=now);
+ const blockers=[...(!durable?["Durable storage required"]:[]),...(!enabledDivisions?["No enabled divisions"]:[]),...(s.paused?["Master pause active"]:[]),...(p.dispatches>=LIMIT?["Daily dispatch limit reached"]:[])];
+ const state=!p.enabled?"disabled":blockers.length?"blocked":eligible.length?"ready":counts.some(Boolean)?"cooldown":"idle";
+ return {enabled:p.enabled,durable,paused:s.paused,ready:durable&&enabledDivisions>0,dispatches:p.dispatches,dailyLimit:LIMIT,remaining:Math.max(0,LIMIT-p.dispatches),day:p.day,queued,divisionLoads:p.divisionLoads,history:p.history,spendingEnabled:false,apiBudgetCents:0,externalActions:false,mode:"local_only",blockers,state,enabledDivisions,eligibleKinds:state==="ready"?eligible:[],cooldowns,observedAt:now};
 }
 // Executes at most one synchronous local job inside the existing serialized store transaction.
 // No model calls, purchases, uploads, or publication. Existing manual paths are unchanged.
