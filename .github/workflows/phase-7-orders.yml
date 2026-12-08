@@ -1,0 +1,37 @@
+name: Phase 7.5 isolated order integration
+on:
+  pull_request:
+    paths:
+      - 'phase-2-multi-agent-engine/**'
+      - '.github/workflows/phase-7-orders.yml'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated-orders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: kirw_test
+          POSTGRES_PASSWORD: local_test_only
+          POSTGRES_DB: kirw_orders_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kirw_test -d kirw_orders_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      KIRW_ORDERS_TEST_DATABASE_URL: postgresql://kirw_test:local_test_only@127.0.0.1:5432/kirw_orders_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts
+      - run: node --test phase-2-multi-agent-engine/test/automation-orders*.test.js
