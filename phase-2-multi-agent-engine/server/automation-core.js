@@ -2,6 +2,7 @@ import {streams,runPrototype,runCollective,summarize,capabilities} from "../publ
 import {randomUUID} from "node:crypto";
 import {augment} from "./automation-orchestration.js";
 import {optimize} from "./automation-growth.js";
+import {inspectOutput} from "./automation-quality.js";
 export const DAY=86400000;
 export const integrations=Object.freeze([
 ["research","Public source research"],["ai","AI text and reasoning"],["render","Graphics, video, audio and captions"],["youtube","YouTube"],["social","TikTok / Instagram / Facebook"],["pinterest","Pinterest"],["store","Digital storefront"],["affiliate","Affiliate networks"],["course","Course platforms"],["marketplace","Freelance / UGC marketplaces"],["website","SEO / websites"],["music","Music distribution"],["analytics","Verified analytics"],["ads","Paid advertising"],["billing","Subscriptions"]
@@ -34,7 +35,7 @@ export function execute(s,input,now=Date.now()){
  if(typeof key!=="string"||!/^[a-zA-Z0-9:_-]{1,120}$/.test(key))throw Error("Valid request key required");
  const previous=s.runs.find(x=>x.key===key);if(previous){if(previous.scope!==name||previous.topic!==idea)throw Error("Request key already used for another input");return previous;}
  // Bound storage and CPU. Local deterministic execution has no external side effects.
- const out=(name==="all"?runCollective({topic:idea}):[runPrototype(name,{topic:idea})]).map(augment);
+ const out=(name==="all"?runCollective({topic:idea}):[runPrototype(name,{topic:idea})]).map(augment).map(o=>({...o,quality:inspectOutput(o)}));
  const row={id:randomUUID(),key,scope:name,topic:idea,at:now,status:"local_drafts_only",summary:summarize(out),outputs:out};
  s.runs.unshift(row);s.runs=s.runs.slice(0,20);note(s,"local_run_completed",now);return row;
 }
