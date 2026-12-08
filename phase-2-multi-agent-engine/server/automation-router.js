@@ -9,6 +9,7 @@ import {verifyYouTube} from "./automation-adapters.js";
 import {readiness,reviewBuyer,exportArchive,findOutput,buyerPackage} from "./automation-packaging.js";
 import {storefront,verifyPayhip,prepareListing,recordListingLink,retireListing,listingStatus} from "./automation-storefront.js";
 import {platforms,prepareDistribution,distributionStatus,reviewDistribution,reportPosted,cancelDistribution} from "./automation-distribution.js";
+import {executeSpecialists} from "./automation-specialists.js";
 export function createAutomationRouter({token="",connectionString="",intervalMs=30000,researchEnabled=false,ollamaModel="",compatibleModel="",ffmpegEnabled=false,youtubeToken="",payhipApiKey=""}={}){
  const router=express.Router(),store=createAutomationStore({connectionString});
  router.use((req,res,next)=>{
@@ -26,6 +27,7 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.delete("/schedules/:id",wrap((s,req)=>{deleteSchedule(s,req.params.id);return {ok:true}}));
  router.post("/run",wrap((s,req)=>{const {outputs,...result}=execute(s,req.body||{});return result;}));
  router.get("/runs/:id",wrap((s,req)=>{const run=s.runs.find(x=>x.id===req.params.id);if(!run)throw Error("Invalid run ID");return run;}));
+ router.get("/runs/:id/:division/specialists",wrap((s,req)=>{const {out}=findOutput(s,req.params.id,req.params.division);return executeSpecialists(out,s);}));
  router.get("/runs/:id/:division/package",wrap((s,req)=>readiness(s,req.params.id,req.params.division)));
  router.get("/runs/:id/:division/buyer-preview",wrap((s,req)=>{const {out}=findOutput(s,req.params.id,req.params.division);return buyerPackage(out);}));
  router.post("/runs/:id/:division/review-package",wrap((s,req)=>reviewBuyer(s,req.params.id,req.params.division,req.body)));
