@@ -1,4 +1,6 @@
 import {createHash,timingSafeEqual} from "node:crypto";
+export const ORDER_EVENT_LIMIT=2000;
+export function orderCapacity(s){const retained=(s.orderEvents||[]).length;return {retained,limit:ORDER_EVENT_LIMIT,remaining:Math.max(0,ORDER_EVENT_LIMIT-retained),warning:retained>=ORDER_EVENT_LIMIT*0.8,full:retained>=ORDER_EVENT_LIMIT};}
 const sha=x=>createHash("sha256").update(x).digest("hex");
 const safeId=x=>typeof x==="string"&&/^[A-Za-z0-9_-]{1,100}$/.test(x);
 const cents=x=>Number.isSafeInteger(x)&&x>=0&&x<=1000000000;
@@ -24,7 +26,7 @@ export function parseEvent(body){
 export function ingestEvent(s,event,now=Date.now()){
  s.orderEvents??=[];
  if(s.orderEvents.some(x=>x.eventId===event.eventId))return {duplicate:true};
- if(s.orderEvents.length>=2000)throw Error("Maximum retained order events");
+ if(s.orderEvents.length>=ORDER_EVENT_LIMIT)throw Error("Maximum retained order events");
  const listings=s.storeListings||[];
  const matches=event.items.map(item=>({productKey:item.productKey,listingId:listings.find(l=>l.productKey===item.productKey&&l.state!=="retired")?.id??null}));
  s.orderEvents.push({...event,matches,receivedAt:now,source:"payhip_authenticated_notification"});
@@ -38,7 +40,7 @@ export function orderStatus(s){
   const paid=events.filter(e=>e.type==="paid"),refunds=events.filter(e=>e.type==="refunded");
   const first=paid[0]||refunds[0],conflict=paid.length>1||events.some(e=>e.currency!==first.currency||e.priceCents!==first.priceCents||JSON.stringify(e.items)!==JSON.stringify(first.items));
   const full=refunds.some(e=>e.refundCents===first.priceCents);
-  const state=conflict?"reconciliation_required":full?"full_refund_reported":refunds.length?"refund_review_required":paid.length?"payment_reported":"reconciliation_required";
+  const state=conflict||!paid.length?"reconciliation_required":full?"full_refund_reported":refunds.length?"refund_review_required":paid.length?"payment_reported":"reconciliation_required";
   return {transactionId,currency:first.currency,priceCents:first.priceCents,items:first.items,matches:first.matches,state,refundEvents:refunds.length,receivedAt:Math.max(...events.map(e=>e.receivedAt)),delivery:"managed_by_payhip_not_verified",source:"authenticated_webhook_report",settlementVerified:false};
  }).sort((a,b)=>b.receivedAt-a.receivedAt);
 }
