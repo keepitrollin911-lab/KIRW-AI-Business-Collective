@@ -53,7 +53,7 @@ app.use("/api/content", createContentRouter({ callModel }));
 app.get("/content", (req,res)=>res.sendFile(path.join(root,"public","content","index.html")));
 app.get("/credit", (req,res)=>res.sendFile(path.join(root,"public","credit","index.html")));
 app.get("/gold-rush",(req,res)=>res.sendFile(path.join(root,"public","gold-rush","index.html")));
-app.use("/api/automation",createAutomationRouter({token:process.env.KIRW_OWNER_TOKEN||"",connectionString:process.env.KIRW_AUTOMATION_DATABASE_URL||""}));
+app.use("/api/automation",createAutomationRouter({token:process.env.KIRW_OWNER_TOKEN||"",connectionString:process.env.KIRW_AUTOMATION_DATABASE_URL||"",researchEnabled:process.env.KIRW_PUBLIC_RESEARCH==="true",ollamaModel:process.env.KIRW_OLLAMA_MODEL||"",compatibleModel:process.env.KIRW_LOCAL_COMPAT_MODEL||"",ffmpegEnabled:process.env.KIRW_FFMPEG_ENABLED==="true",youtubeToken:process.env.KIRW_YOUTUBE_ACCESS_TOKEN||""}));
 app.get("/health",(req,res)=>res.json({ok:true,service:"kirw-ai-business-collective-phase-2"}));
 app.get("*",(req,res)=>res.sendFile(path.join(root,"public","index.html")));
 const port=Number(process.env.PORT||3000);

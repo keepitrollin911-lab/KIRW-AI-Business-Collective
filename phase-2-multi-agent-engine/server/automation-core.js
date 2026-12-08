@@ -1,5 +1,7 @@
 import {streams,runPrototype,runCollective,summarize,capabilities} from "../public/autopilot/engine.mjs";
 import {randomUUID} from "node:crypto";
+import {augment} from "./automation-orchestration.js";
+import {optimize} from "./automation-growth.js";
 export const DAY=86400000;
 export const integrations=Object.freeze([
 ["research","Public source research"],["ai","AI text and reasoning"],["render","Graphics, video, audio and captions"],["youtube","YouTube"],["social","TikTok / Instagram / Facebook"],["pinterest","Pinterest"],["store","Digital storefront"],["affiliate","Affiliate networks"],["course","Course platforms"],["marketplace","Freelance / UGC marketplaces"],["website","SEO / websites"],["music","Music distribution"],["analytics","Verified analytics"],["ads","Paid advertising"],["billing","Subscriptions"]
@@ -32,7 +34,7 @@ export function execute(s,input,now=Date.now()){
  if(typeof key!=="string"||!/^[a-zA-Z0-9:_-]{1,120}$/.test(key))throw Error("Valid request key required");
  const previous=s.runs.find(x=>x.key===key);if(previous){if(previous.scope!==name||previous.topic!==idea)throw Error("Request key already used for another input");return previous;}
  // Bound storage and CPU. Local deterministic execution has no external side effects.
- const out=name==="all"?runCollective({topic:idea}):[runPrototype(name,{topic:idea})];
+ const out=(name==="all"?runCollective({topic:idea}):[runPrototype(name,{topic:idea})]).map(augment);
  const row={id:randomUUID(),key,scope:name,topic:idea,at:now,status:"local_drafts_only",summary:summarize(out),outputs:out};
  s.runs.unshift(row);s.runs=s.runs.slice(0,20);note(s,"local_run_completed",now);return row;
 }
@@ -44,5 +46,5 @@ export function tick(s,now=Date.now()){
  due.lastRunAt=now;due.nextAt=now+DAY;return result;
 }
 export function status(s,persistence){
- return {paused:s.paused,persistence,externalActionsEnabled:false,subscriptionsEnabled:false,startupBudgetCents:0,dailyAiBudgetCents:0,divisions:streams.map(({id,name})=>({id,name})),capabilities,integrations,schedules:s.schedules,runs:s.runs.map(({outputs,...r})=>r),audit:s.audit};
+ return {paused:s.paused,persistence,externalActionsEnabled:false,subscriptionsEnabled:false,startupBudgetCents:0,dailyAiBudgetCents:0,divisions:streams.map(({id,name})=>({id,name})),capabilities,integrations,observations:s.observations||[],optimization:optimize(s.observations),schedules:s.schedules,runs:s.runs.map(({outputs,...r})=>r),audit:s.audit};
 }
