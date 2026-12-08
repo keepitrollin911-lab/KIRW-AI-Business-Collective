@@ -6,6 +6,7 @@ import {claimEnrichment,finishEnrichment,enrich} from "./automation-orchestratio
 import {poster,captions,soundtrack,renderPreview} from "./automation-production.js";
 import {recordObservation} from "./automation-growth.js";
 import {verifyYouTube} from "./automation-adapters.js";
+import {readiness,reviewBuyer,exportArchive,findOutput,buyerPackage} from "./automation-packaging.js";
 export function createAutomationRouter({token="",connectionString="",intervalMs=30000,researchEnabled=false,ollamaModel="",compatibleModel="",ffmpegEnabled=false,youtubeToken=""}={}){
  const router=express.Router(),store=createAutomationStore({connectionString});
  router.use((req,res,next)=>{
@@ -23,6 +24,10 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.delete("/schedules/:id",wrap((s,req)=>{deleteSchedule(s,req.params.id);return {ok:true}}));
  router.post("/run",wrap((s,req)=>{const {outputs,...result}=execute(s,req.body||{});return result;}));
  router.get("/runs/:id",wrap((s,req)=>{const run=s.runs.find(x=>x.id===req.params.id);if(!run)throw Error("Invalid run ID");return run;}));
+ router.get("/runs/:id/:division/package",wrap((s,req)=>readiness(s,req.params.id,req.params.division)));
+ router.get("/runs/:id/:division/buyer-preview",wrap((s,req)=>{const {out}=findOutput(s,req.params.id,req.params.division);return buyerPackage(out);}));
+ router.post("/runs/:id/:division/review-package",wrap((s,req)=>reviewBuyer(s,req.params.id,req.params.division,req.body)));
+ router.get("/runs/:id/:division/archive/:kind",async(req,res)=>{try{const z=await store.transact(s=>exportArchive(s,req.params.id,req.params.division,req.params.kind));res.attachment(z.name).type("application/zip").send(z.bytes);}catch(e){const m=String(e?.message||"");res.status(m.startsWith("Invalid ")?400:503).json({error:m.startsWith("Invalid ")?m:"Archive unavailable"});}});
  router.post("/observations",wrap((s,req)=>recordObservation(s,req.body)));
  router.get("/accounts/youtube",async(req,res)=>{res.json(await verifyYouTube({token:youtubeToken}));});
  router.get("/runs/:id/:division/media/:asset",async(req,res)=>{try{const p=await store.transact(s=>s.runs.find(r=>r.id===req.params.id)?.outputs.find(o=>o.id===req.params.division)?.production||null);if(!p)return res.status(404).json({error:"Media plan not found"});const asset=req.params.asset;let data,type;if(asset==="poster.svg"){data=poster(p);type="image/svg+xml";}else if(asset==="captions.vtt"){data=captions(p);type="text/vtt";}else if(asset==="soundtrack.wav"){data=soundtrack();type="audio/wav";}else if(asset==="preview.mp4"){data=await renderPreview(p,{enabled:ffmpegEnabled});type="video/mp4";}else return res.status(404).json({error:"Unknown asset"});res.attachment(asset).type(type).send(data);}catch{res.status(503).json({error:"Media unavailable; optional FFmpeg requires configured runtime."});}});
