@@ -2,6 +2,7 @@ import {streams} from "../public/autopilot/engine.mjs";
 import {inspectOutput} from "./automation-quality.js";
 import {buyerPackage,sellerPackage} from "./automation-packaging.js";
 import {optimize} from "./automation-growth.js";
+import {optimizationDefinitions} from "./automation-optimization-specialists.js";
 const all=streams.map(x=>x.id);
 const result=(state,detail,data={})=>({state,detail,data});
 const media=["content","pinterest","social","youtube","ugc","clipping","ads","music"];
@@ -17,7 +18,8 @@ const definitions=[
 ["customer-service","Customer Fulfillment Specialist",["digital","prompts","apps","freelance","teaching","ugc","music"],["rights-specialist"],()=>result("blocked","No verified orders or authorized delivery adapter.",{required:["verified purchase","exact deliverable","delivery receipt","support path"]})],
 ["analytics-specialist","Performance Analytics Specialist",all,[],(o,s)=>{const rows=optimize((s.observations||[]).filter(x=>x.division===o.id));return rows.length?result("review_required","Owner-reported observations summarized; not verified platform analytics.",{channels:rows}):result("blocked","No observed performance data.");}],
 ["budget-specialist","Budget & Provider Controller",all,[],()=>result("check_passed","Zero-dollar policy enforced; paid services and advertising locked.",{startupBudgetCents:0,dailyAiBudgetCents:0,externalPaidCalls:false})],
-["operations-specialist","Operations & Exception Coordinator",all,["rights-specialist","budget-specialist"],()=>result("check_passed","Local workflow recorded. Escalate missing authorization and quality exceptions.",{externalActions:false})]
+["operations-specialist","Operations & Exception Coordinator",all,["rights-specialist","budget-specialist"],()=>result("check_passed","Local workflow recorded. Escalate missing authorization and quality exceptions.",{externalActions:false})],
+ ...optimizationDefinitions
 ];
 export const specialists=Object.freeze(definitions.map(([id,name,divisionIds,dependsOn])=>Object.freeze({id,name,divisionIds:Object.freeze([...divisionIds]),dependsOn:Object.freeze([...dependsOn])})));
 export function executeSpecialists(output,state){
@@ -27,12 +29,12 @@ export function executeSpecialists(output,state){
   if(!divisionIds.includes(output.id))continue;
   const blocked=dependsOn.some(dep=>{const r=results.find(x=>x.id===dep);return !r||r.state==="blocked"||r.state==="error";});
   const handoffs=dependsOn.map(dep=>{const r=results.find(x=>x.id===dep);return {from:dep,state:r?.state||"missing",data:r?.data||{}};});
-  let value;if(blocked)value=result("blocked","Required upstream task blocked.");else{try{value=work(output,state,handoffs);}catch{value=result("error","Specialist task failed; review needed.");}}
+  let value;if(blocked)value=result("blocked","Required upstream task blocked.");else{try{value=work(output,state,handoffs,results);}catch{value=result("error","Specialist task failed; review needed.");}}
   results.push({id,name,dependsOn,handoffs:handoffs.map(({from,state})=>({from,state})),...value,mode:"local_rule_worker",costCents:0,externalActions:0});
  }
  return results;
 }
 export function workforceStatus(s){
  const tasks=s.runs[0]?.outputs.flatMap(o=>executeSpecialists(o,s))||[];
- return {legacyAgentCount:6,specialistCount:specialists.length,totalRoles:6+specialists.length,mode:"local_rule_workers",specialists,latest:s.runs[0]?{tasks:tasks.length,localDrafts:tasks.filter(t=>t.state==="draft_ready").length,checks:tasks.filter(t=>t.state==="check_passed").length,exceptions:tasks.filter(t=>["blocked","review_required","error"].includes(t.state)).length}:null,independentAiModels:0};
+ return {legacyAgentCount:6,specialistCount:specialists.length,totalRoles:6+specialists.length,mode:"local_rule_workers",specialists,latest:s.runs[0]?{tasks:tasks.length,localDrafts:tasks.filter(t=>t.state==="draft_ready").length,checks:tasks.filter(t=>t.state==="check_passed").length,exceptions:tasks.filter(t=>["blocked","review_required","error"].includes(t.state)).length}:null,independentAiModels:0,latestRecommendations:(s.runs[0]?.outputs||[]).map(o=>({division:o.id,action:o.specialists?.find(t=>t.id==="master-commander")?.data?.action||null})).filter(x=>x.action)};
 }
