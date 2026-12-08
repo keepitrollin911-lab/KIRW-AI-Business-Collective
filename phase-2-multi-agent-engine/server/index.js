@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import crypto from "node:crypto";
 import { createCreditRecoveryRouter } from "./credit-recovery.js";
 import { createContentRouter } from "./content-engine.js";
+import { createAutomationRouter } from "./automation-router.js";
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -52,6 +53,7 @@ app.use("/api/content", createContentRouter({ callModel }));
 app.get("/content", (req,res)=>res.sendFile(path.join(root,"public","content","index.html")));
 app.get("/credit", (req,res)=>res.sendFile(path.join(root,"public","credit","index.html")));
 app.get("/gold-rush",(req,res)=>res.sendFile(path.join(root,"public","gold-rush","index.html")));
+app.use("/api/automation",createAutomationRouter({token:process.env.KIRW_OWNER_TOKEN||"",connectionString:process.env.KIRW_AUTOMATION_DATABASE_URL||""}));
 app.get("/health",(req,res)=>res.json({ok:true,service:"kirw-ai-business-collective-phase-2"}));
 app.get("*",(req,res)=>res.sendFile(path.join(root,"public","index.html")));
 const port=Number(process.env.PORT||3000);
