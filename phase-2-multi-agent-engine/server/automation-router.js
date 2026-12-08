@@ -8,6 +8,7 @@ import {recordObservation} from "./automation-growth.js";
 import {verifyYouTube} from "./automation-adapters.js";
 import {readiness,reviewBuyer,exportArchive,findOutput,buyerPackage} from "./automation-packaging.js";
 import {storefront,verifyPayhip,prepareListing,recordListingLink,retireListing,listingStatus} from "./automation-storefront.js";
+import {platforms,prepareDistribution,distributionStatus,reviewDistribution,reportPosted,cancelDistribution} from "./automation-distribution.js";
 export function createAutomationRouter({token="",connectionString="",intervalMs=30000,researchEnabled=false,ollamaModel="",compatibleModel="",ffmpegEnabled=false,youtubeToken="",payhipApiKey=""}={}){
  const router=express.Router(),store=createAutomationStore({connectionString});
  router.use((req,res,next)=>{
@@ -18,7 +19,7 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
   next();
  });
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
- router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s)})));
+ router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s),platforms,distribution:distributionStatus(s)})));
  router.post("/pause",wrap((s,req)=>{pause(s,req.body?.paused);return status(s,store.mode)}));
  router.post("/schedules",wrap((s,req)=>addSchedule(s,req.body||{})));
  router.patch("/schedules/:id",wrap((s,req)=>toggleSchedule(s,req.params.id,req.body?.enabled)));
@@ -33,6 +34,10 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.post("/store/listings",wrap((s,req)=>prepareListing(s,req.body)));
  router.post("/store/listings/:id/link",wrap((s,req)=>recordListingLink(s,req.params.id,req.body)));
  router.post("/store/listings/:id/retire",wrap((s,req)=>retireListing(s,req.params.id)));
+ router.post("/distribution",wrap((s,req)=>prepareDistribution(s,req.body)));
+ router.post("/distribution/:id/review",wrap((s,req)=>reviewDistribution(s,req.params.id,req.body)));
+ router.post("/distribution/:id/posted",wrap((s,req)=>reportPosted(s,req.params.id,req.body)));
+ router.post("/distribution/:id/cancel",wrap((s,req)=>cancelDistribution(s,req.params.id)));
  router.post("/observations",wrap((s,req)=>recordObservation(s,req.body)));
  router.get("/accounts/youtube",async(req,res)=>{res.json(await verifyYouTube({token:youtubeToken}));});
  router.get("/runs/:id/:division/media/:asset",async(req,res)=>{try{const p=await store.transact(s=>s.runs.find(r=>r.id===req.params.id)?.outputs.find(o=>o.id===req.params.division)?.production||null);if(!p)return res.status(404).json({error:"Media plan not found"});const asset=req.params.asset;let data,type;if(asset==="poster.svg"){data=poster(p);type="image/svg+xml";}else if(asset==="captions.vtt"){data=captions(p);type="text/vtt";}else if(asset==="soundtrack.wav"){data=soundtrack();type="audio/wav";}else if(asset==="preview.mp4"){data=await renderPreview(p,{enabled:ffmpegEnabled});type="video/mp4";}else return res.status(404).json({error:"Unknown asset"});res.attachment(asset).type(type).send(data);}catch{res.status(503).json({error:"Media unavailable; optional FFmpeg requires configured runtime."});}});
