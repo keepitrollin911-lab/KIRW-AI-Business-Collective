@@ -47,7 +47,7 @@ function render(){
 async function refresh(){
  if(busy||acting)return;busy=true;const generation=epoch;render();
  try{publicStatus=await request("/api/status");}catch{publicStatus=null;}
- try{if(token){const result=await api("/status");if(generation===epoch){if(!ownerView(result))throw Error("Unexpected automation response.");snapshot=result;set("connection","Owner connected");set("lastChecked","Checked "+new Date().toLocaleTimeString());}}else{snapshot=null;set("connection","Connect with owner token for live controls.");set("lastChecked","Public status only.");}}
+ try{if(token){const result=await api("/status");if(generation===epoch){if(!ownerView(result))throw Error("Unexpected automation response.");snapshot=result;set("connection","Owner connected");if(result.persistence==="memory-only")set("connection","Owner connected · WARNING: records are temporary; download a backup.");set("lastChecked","Checked "+new Date().toLocaleTimeString());}}else{snapshot=null;set("connection","Connect with owner token for live controls.");set("lastChecked","Public status only.");}}
  catch(e){if(generation===epoch){snapshot=null;clearDetails();if(e.status===401)token="";set("connection",e.message);set("lastChecked","Owner data unavailable; controls locked.");}}
  finally{busy=false;render();if(generation!==epoch)refresh();else if(selected&&$("detailDialog").open)openDivision(selected);}
 }
