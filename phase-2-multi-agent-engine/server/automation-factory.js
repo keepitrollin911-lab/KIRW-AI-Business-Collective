@@ -12,7 +12,7 @@ export function cover(out){
 export function factoryProduct(s,runId,division){
  const {out}=findOutput(s,runId,division);if(!eligible(out))throw Error("Invalid factory product type");
  const p=buyerPackage(out),q=readiness(s,runId,division),svg=cover(out);
- const fingerprint=createHash("sha256").update(p.fingerprint+"\n"+svg).digest("hex");
+ const fingerprint=createHash("sha256").update(JSON.stringify([p.fingerprint,svg,out.artifacts.listing,out.artifacts.organicPlan,out.artifacts.seo,p.format==="prompts"?700:1200])).digest("hex");
  const approval=(s.factoryApprovals||[]).find(a=>a.runId===runId&&a.division===division&&a.fingerprint===fingerprint);
  return {runId,division,title:out.topic,format:p.format,files:p.files,cover:svg,fingerprint,buyerFingerprint:p.fingerprint,quality:q.quality,approved:!!approval&&q.buyer.approved&&!q.quality.failures,suggestedPriceCents:p.format==="prompts"?700:1200,priceBasis:"Unvalidated starting-price hypothesis",description:out.artifacts.listing.split(/\n\nSeller:/i)[0],promotion:out.artifacts.organicPlan,seo:out.artifacts.seo,workers:(out.specialists||[]).map(({id,state})=>({id,state})),externalActions:false,costCents:0};
 }
