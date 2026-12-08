@@ -1,0 +1,3 @@
+# Storage monitoring
+
+Optional server configuration: KIRW_DATABASE_EXPIRATION_DATE, KIRW_LAST_BACKUP_DATE, KIRW_LAST_RESTORE_DRILL_DATE, all YYYY-MM-DD UTC. Set dates only for the database actually connected to the application. Unknown dates stay unknown. Expiry warning at seven days, backup stale after one day, restore drill stale after thirty days. Dates are owner-reported and do not establish provider retention or successful backups. The owner-authenticated status and readiness endpoints expose these indicators; the automation dashboard displays them. This is on-demand monitoring, not an alert scheduler, backup service, or live activation authorization. No credentials are exposed and no ingestion flags or production environment values are changed.
