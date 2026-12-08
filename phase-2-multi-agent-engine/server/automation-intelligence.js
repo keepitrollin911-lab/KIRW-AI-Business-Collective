@@ -12,7 +12,7 @@ export function opportunities(s,now=Date.now()){
  }).sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
 }
 export function recoveryQueue(s,now=Date.now()){
- return s.runs.flatMap(r=>r.outputs.filter(o=>o.enrichment&&(o.enrichment.state==="unavailable"||(o.enrichment.state==="pending"&&o.enrichment.attempts>0)||(o.enrichment.state==="running"&&o.enrichment.until<=now))).map(o=>({runId:r.id,division:o.id,state:o.enrichment.state,attempts:o.enrichment.attempts,enabled:divisionEnabled(s,o.id),retryEligible:divisionEnabled(s,o.id)&&o.enrichment.state==="unavailable",retryAt:o.enrichment.retryAt||null}))).slice(0,300);
+ return s.runs.flatMap(r=>r.outputs.filter(o=>o.enrichment&&(o.enrichment.state==="unavailable"||(o.enrichment.state==="pending"&&o.enrichment.attempts>0)||(o.enrichment.state==="running"&&o.enrichment.until<=now))).map(o=>({runId:r.id,division:o.id,state:o.enrichment.state,attempts:o.enrichment.attempts,enabled:divisionEnabled(s,o.id),retryEligible:divisionEnabled(s,o.id)&&o.enrichment.state==="unavailable"&&(o.enrichment.manualRetries||0)<1,retryAt:o.enrichment.retryAt||null}))).slice(0,300);
 }
 export function retryEnrichment(s,runId,division,now=Date.now()){
  const output=s.runs.find(r=>r.id===runId)?.outputs.find(o=>o.id===division);
