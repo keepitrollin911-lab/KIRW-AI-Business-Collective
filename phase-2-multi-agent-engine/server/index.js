@@ -22,6 +22,7 @@ const MAX_JOBS=100;
 const MAX_RUNNING=2;
 function getProviderConfig() { const rawKey=process.env.OPENAI_API_KEY || process.env.OPENAI_COMPAT_API_KEY || ""; const key=rawKey.trim().replace(/^[\"']|[\"']$/g,"").replace(/\s+/g,""); return {base:process.env.OPENAI_COMPAT_BASE_URL || "https://api.openai.com/v1",key,model:process.env.OPENAI_MODEL || process.env.OPENAI_COMPAT_MODEL || "gpt-4.1-mini"}; }
 import { runWithFallback } from "./zero-budget.js";
+import {legacyRoleDraft} from "./legacy-role-drafts.js";
 // Hard zero-budget policy: never send a model request to an external provider.
 // Existing fallback adapter remains available for a future explicitly authorized upgrade.
 function freeOnly(){return true;}
@@ -31,7 +32,8 @@ async function callModel(systemPrompt,userPrompt){
 app.get("/api/status",(req,res)=>{const cfg=getProviderConfig();res.json({ok:true,providerConnected:Boolean(cfg.key),providerActive:false,freeOnly:freeOnly(),providerModel:null,aiMode:"local-template",startupBudgetUsd:0,dailyAiBudgetUsd:0,externalAiCallsAllowed:false,approvalRequired:true,agents:agents.length,jobs:jobs.size,note:"Zero-budget lock: local templates only; no external AI, publishing, payment or spending actions enabled."});});
 function ownerGuard(req,res,next){
  const secret=process.env.KIRW_OWNER_TOKEN;
- if(!secret)return next();
+ res.setHeader("Cache-Control","no-store");
+ if(!secret){if(process.env.RENDER==="true"||process.env.NODE_ENV==="production")return res.status(503).json({error:"Owner access not configured"});return next();}
  const actual=Buffer.from(req.get("Authorization")||"");
  const expected=Buffer.from("Bearer "+secret);
  if(actual.length!==expected.length||!crypto.timingSafeEqual(actual,expected))return res.status(401).json({error:"Owner authorization required"});
@@ -42,7 +44,7 @@ app.use("/api/run",ownerGuard);
 app.use("/api/content",ownerGuard);
 app.get("/api/agents",(req,res)=>res.json(agents.map(({id,name,purpose})=>({id,name,purpose}))));
 app.get("/api/jobs",(req,res)=>res.json([...jobs.values()].sort((a,b)=>b.createdAt-a.createdAt)));
-app.post("/api/run",async(req,res)=>{const {goal,evidence="",productContext=""}=req.body||{};if(!goal||typeof goal!=="string"||goal.length>4000)return res.status(400).json({error:"Provide a goal up to 4,000 characters."});if([...jobs.values()].filter(j=>j.status==="running").length>=MAX_RUNNING)return res.status(429).json({error:"Workflow capacity reached. Try again later."});if(jobs.size>=MAX_JOBS){const oldest=[...jobs.values()].find(j=>j.status!=="running");if(!oldest)return res.status(429).json({error:"Job capacity reached"});jobs.delete(oldest.id);approvals.delete(oldest.id);}const id=crypto.randomUUID();const job={id,goal,evidence:String(evidence).slice(0,8000),productContext:String(productContext).slice(0,8000),status:"running",createdAt:Date.now(),steps:[],approval:null};jobs.set(id,job);res.status(202).json({id,status:"running",message:"Workflow started. Check /api/jobs for results."});try{let carry="GOAL:\n"+goal+"\n\nUSER-PROVIDED EVIDENCE:\n"+job.evidence+"\n\nPRODUCT CONTEXT:\n"+job.productContext;for(const agent of agents){const result=await callModel(agent.prompt,carry);job.steps.push({agentId:agent.id,agentName:agent.name,mode:result.mode,provider:result.provider,failures:result.failures,output:result.content});carry+="\n\n--- "+agent.name+" OUTPUT ---\n"+result.content;}job.status="awaiting_approval";job.approval={required:true,approved:false,message:"Human review required before any external publication or spending."};approvals.set(id,false);}catch(err){job.status="error";job.error="Workflow failed; inspect server diagnostics.";}});
+app.post("/api/run",async(req,res)=>{const {goal,evidence="",productContext=""}=req.body||{};if(!goal||typeof goal!=="string"||goal.length>4000)return res.status(400).json({error:"Provide a goal up to 4,000 characters."});if([...jobs.values()].filter(j=>j.status==="running").length>=MAX_RUNNING)return res.status(429).json({error:"Workflow capacity reached. Try again later."});if(jobs.size>=MAX_JOBS){const oldest=[...jobs.values()].find(j=>j.status!=="running");if(!oldest)return res.status(429).json({error:"Job capacity reached"});jobs.delete(oldest.id);approvals.delete(oldest.id);}const id=crypto.randomUUID();const job={id,goal,evidence:String(evidence).slice(0,8000),productContext:String(productContext).slice(0,8000),status:"running",createdAt:Date.now(),steps:[],approval:null};jobs.set(id,job);res.status(202).json({id,status:"running",message:"Workflow started. Check /api/jobs for results."});try{let carry="GOAL:\n"+goal+"\n\nUSER-PROVIDED EVIDENCE:\n"+job.evidence+"\n\nPRODUCT CONTEXT:\n"+job.productContext;for(const agent of agents){const result=legacyRoleDraft(agent.id,goal);job.steps.push({agentId:agent.id,agentName:agent.name,mode:result.mode,provider:result.provider,failures:result.failures,output:result.content});carry+="\n\n--- "+agent.name+" OUTPUT ---\n"+result.content;}job.status="awaiting_approval";job.approval={required:true,approved:false,message:"Human review required before any external publication or spending."};approvals.set(id,false);}catch(err){job.status="error";job.error="Workflow failed; inspect server diagnostics.";}});
 app.post("/api/jobs/:id/approve",(req,res)=>{const job=jobs.get(req.params.id);if(!job)return res.status(404).json({error:"Job not found"});if(job.status!=="awaiting_approval")return res.status(409).json({error:"Job is not ready for approval"});job.approval={...job.approval,reviewed:true,approved:Boolean(req.body?.approved),reviewedAt:Date.now()};job.status=req.body?.approved?"reviewed":"changes_requested";approvals.set(job.id,Boolean(req.body?.approved));res.json({ok:true,status:job.status,note:"Review recorded only. No external action was taken."});});
 
 app.get("/api/jobs/:id",(req,res)=>{const job=jobs.get(req.params.id);if(!job)return res.status(404).json({error:"Job not found"});res.json(job);});
@@ -57,4 +59,4 @@ app.use("/api/automation",createAutomationRouter({token:process.env.KIRW_OWNER_T
 app.get("/health",(req,res)=>res.json({ok:true,service:"kirw-ai-business-collective-phase-2"}));
 app.get("*",(req,res)=>res.sendFile(path.join(root,"public","index.html")));
 const port=Number(process.env.PORT||3000);
-app.listen(port,"0.0.0.0",()=>console.log("KIRW Phase 2 running on port "+port));
+const server=app.listen(port,"0.0.0.0",()=>console.log("KIRW Phase 2 running on port "+server.address().port));
