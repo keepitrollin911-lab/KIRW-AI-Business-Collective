@@ -56,7 +56,7 @@ app.get("/content", (req,res)=>res.sendFile(path.join(root,"public","content","i
 app.get("/credit", (req,res)=>res.sendFile(path.join(root,"public","credit","index.html")));
 app.get("/gold-rush",(req,res)=>res.sendFile(path.join(root,"public","gold-rush","index.html")));
 app.use("/api/automation",createAutomationRouter({token:process.env.KIRW_OWNER_TOKEN||"",connectionString:process.env.KIRW_AUTOMATION_DATABASE_URL||"",researchEnabled:process.env.KIRW_PUBLIC_RESEARCH==="true",ollamaModel:process.env.KIRW_OLLAMA_MODEL||"",compatibleModel:process.env.KIRW_LOCAL_COMPAT_MODEL||"",ffmpegEnabled:process.env.KIRW_FFMPEG_ENABLED==="true",youtubeToken:process.env.KIRW_YOUTUBE_ACCESS_TOKEN||"",pinterestToken:process.env.KIRW_PINTEREST_ACCESS_TOKEN||"",payhipApiKey:process.env.KIRW_PAYHIP_API_KEY||"",payhipHookSecret:process.env.KIRW_PAYHIP_WEBHOOK_SECRET||"",payhipIngestionEnabled:process.env.KIRW_PAYHIP_INGESTION_ENABLED==="true",storageMetadata:{expiration:process.env.KIRW_DATABASE_EXPIRATION_DATE||"",lastBackup:process.env.KIRW_LAST_BACKUP_DATE||"",lastRestoreDrill:process.env.KIRW_LAST_RESTORE_DRILL_DATE||""}}));
-app.get("/health",(req,res)=>res.json({ok:true,service:"kirw-ai-business-collective-phase-2",release:"8.11"}));
+app.get("/health",(req,res)=>res.json({ok:true,service:"kirw-ai-business-collective-phase-2",release:"8.13"}));
 app.get("*",(req,res)=>res.sendFile(path.join(root,"public","index.html")));
 const port=Number(process.env.PORT||3000);
 const server=app.listen(port,"0.0.0.0",()=>console.log("KIRW Phase 2 running on port "+server.address().port));
