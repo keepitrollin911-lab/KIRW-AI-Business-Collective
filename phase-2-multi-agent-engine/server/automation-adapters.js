@@ -36,3 +36,9 @@ export async function verifyYouTube({token="",fetcher=fetch}={}){
  const url="https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true&maxResults=1";
  try{const data=await jsonBounded(await fetcher(url,{headers:{Authorization:"Bearer "+token,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(8000)}));const item=data.items?.[0];if(!item?.id)return {state:"authorization_unverified"};return {state:"read_verified",channelId:clipped(item.id,100),name:clipped(item.snippet?.title,120),publishing:false};}catch{return {state:"authorization_unverified",publishing:false};}
 }
+
+// Pinterest API v5, owner-authorized user_accounts:read only.
+export async function verifyPinterest({token="",fetcher=fetch}={}){
+ if(!token)return {state:"not_connected",publishing:false};
+ try{const data=await jsonBounded(await fetcher("https://api.pinterest.com/v5/user_account",{method:"GET",headers:{Authorization:"Bearer "+token,Accept:"application/json"},redirect:"error",signal:AbortSignal.timeout(8000)}),32000);return {state:typeof data?.username==="string"&&data.username.trim()?"read_verified":"authorization_unverified",publishing:false};}catch{return {state:"authorization_unverified",publishing:false};}
+}
