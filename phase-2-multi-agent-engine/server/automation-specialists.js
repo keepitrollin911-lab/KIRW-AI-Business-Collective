@@ -35,6 +35,6 @@ export function executeSpecialists(output,state){
  return results;
 }
 export function workforceStatus(s){
- const tasks=s.runs[0]?.outputs.flatMap(o=>executeSpecialists(o,s))||[];
+ const tasks=s.runs[0]?.outputs.flatMap(o=>o.specialists||[])||[];
  return {legacyAgentCount:6,specialistCount:specialists.length,totalRoles:6+specialists.length,mode:"local_rule_workers",specialists,latest:s.runs[0]?{tasks:tasks.length,localDrafts:tasks.filter(t=>t.state==="draft_ready").length,checks:tasks.filter(t=>t.state==="check_passed").length,exceptions:tasks.filter(t=>["blocked","review_required","error"].includes(t.state)).length}:null,independentAiModels:0,latestRecommendations:(s.runs[0]?.outputs||[]).map(o=>({division:o.id,action:o.specialists?.find(t=>t.id==="master-commander")?.data?.action||null})).filter(x=>x.action)};
 }
