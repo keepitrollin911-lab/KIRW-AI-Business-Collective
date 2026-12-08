@@ -2,7 +2,11 @@ import express from "express";
 import crypto from "node:crypto";
 import {addSchedule,toggleSchedule,deleteSchedule,pause,execute,tick,status} from "./automation-core.js";
 import {createAutomationStore} from "./automation-store.js";
-export function createAutomationRouter({token="",connectionString="",intervalMs=30000}={}){
+import {claimEnrichment,finishEnrichment,enrich} from "./automation-orchestration.js";
+import {poster,captions,soundtrack,renderPreview} from "./automation-production.js";
+import {recordObservation} from "./automation-growth.js";
+import {verifyYouTube} from "./automation-adapters.js";
+export function createAutomationRouter({token="",connectionString="",intervalMs=30000,researchEnabled=false,ollamaModel="",compatibleModel="",ffmpegEnabled=false,youtubeToken=""}={}){
  const router=express.Router(),store=createAutomationStore({connectionString});
  router.use((req,res,next)=>{
   res.setHeader("Cache-Control","no-store");
@@ -12,16 +16,19 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
   next();
  });
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
- router.get("/status",wrap(s=>status(s,store.mode)));
+ router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false}})));
  router.post("/pause",wrap((s,req)=>{pause(s,req.body?.paused);return status(s,store.mode)}));
  router.post("/schedules",wrap((s,req)=>addSchedule(s,req.body||{})));
  router.patch("/schedules/:id",wrap((s,req)=>toggleSchedule(s,req.params.id,req.body?.enabled)));
  router.delete("/schedules/:id",wrap((s,req)=>{deleteSchedule(s,req.params.id);return {ok:true}}));
  router.post("/run",wrap((s,req)=>{const {outputs,...result}=execute(s,req.body||{});return result;}));
  router.get("/runs/:id",wrap((s,req)=>{const run=s.runs.find(x=>x.id===req.params.id);if(!run)throw Error("Invalid run ID");return run;}));
+ router.post("/observations",wrap((s,req)=>recordObservation(s,req.body)));
+ router.get("/accounts/youtube",async(req,res)=>{res.json(await verifyYouTube({token:youtubeToken}));});
+ router.get("/runs/:id/:division/media/:asset",async(req,res)=>{try{const p=await store.transact(s=>s.runs.find(r=>r.id===req.params.id)?.outputs.find(o=>o.id===req.params.division)?.production||null);if(!p)return res.status(404).json({error:"Media plan not found"});const asset=req.params.asset;let data,type;if(asset==="poster.svg"){data=poster(p);type="image/svg+xml";}else if(asset==="captions.vtt"){data=captions(p);type="text/vtt";}else if(asset==="soundtrack.wav"){data=soundtrack();type="audio/wav";}else if(asset==="preview.mp4"){data=await renderPreview(p,{enabled:ffmpegEnabled});type="video/mp4";}else return res.status(404).json({error:"Unknown asset"});res.attachment(asset).type(type).send(data);}catch{res.status(503).json({error:"Media unavailable; optional FFmpeg requires configured runtime."});}});
  let busy=false;
  // No scheduling without owner token. Master pause defaults true; no external actions are available.
- const timer=token?setInterval(async()=>{if(busy)return;busy=true;try{await store.transact(s=>tick(s));}catch{console.error("Automation tick failed; will retry on next interval");}finally{busy=false;}},intervalMs):null;
+ const timer=token?setInterval(async()=>{if(busy)return;busy=true;try{await store.transact(s=>tick(s));if(researchEnabled||ollamaModel||compatibleModel){const claim=await store.transact(s=>claimEnrichment(s));if(claim){let result;try{result=await enrich(claim,{researchEnabled,ollamaModel,compatibleModel});}catch{result={error:true};}await store.transact(s=>finishEnrichment(s,claim,result));}}}catch{console.error("Automation tick failed; will retry on next interval");}finally{busy=false;}},intervalMs):null;
  timer?.unref();
  router.close=async()=>{if(timer)clearInterval(timer);await store.close();};
  return router;
