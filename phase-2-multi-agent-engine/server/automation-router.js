@@ -1,4 +1,5 @@
 import express from "express";
+import {factoryCatalog,factoryProduct,reviewFactory,factoryListing,factoryArchive} from "./automation-factory.js";
 import crypto from "node:crypto";
 import {addSchedule,toggleSchedule,deleteSchedule,pause,execute,tick,status} from "./automation-core.js";
 import {createAutomationStore} from "./automation-store.js";
@@ -36,6 +37,12 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  });
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
  router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s),platforms,distribution:distributionStatus(s),orderIngestion:{enabled:enabled(),configured:configured(),durable:hookConfig.durable,databaseReachable:hookConfig.durable,capacity:orderCapacity(s)},orders:orderStatus(s),storageMonitoring:storageStatus(),integrationCommand:command(s),intelligence:intelligenceReport(s),operations:operationsReport(s,{durable:hookConfig.durable}),workforceCoordination:workforceCoordination(s),taskScheduler:schedulerReport(s,{durable:hookConfig.durable}),revenue:revenueReport(s,{durable:hookConfig.durable,ingestionEnabled:enabled()})})));
+ router.get("/factory",wrap(s=>factoryCatalog(s)));
+ router.post("/factory/create",wrap((s,req)=>{if(req.body?.confirmLocal!==true||!["digital","prompts"].includes(req.body.scope))throw Error("Invalid factory creation");const r=execute(s,req.body);return factoryProduct(s,r.id,req.body.scope);}));
+ router.get("/factory/:id/:division",wrap((s,req)=>factoryProduct(s,req.params.id,req.params.division)));
+ router.post("/factory/:id/:division/review",wrap((s,req)=>reviewFactory(s,req.params.id,req.params.division,req.body)));
+ router.post("/factory/:id/:division/listing",wrap((s,req)=>factoryListing(s,req.params.id,req.params.division,req.body)));
+ router.get("/factory/:id/:division/archive/:kind",async(req,res)=>{try{const z=await store.transact(s=>factoryArchive(s,req.params.id,req.params.division,req.params.kind));res.attachment(z.name).type("application/zip").send(z.bytes);}catch(e){res.status(String(e.message).startsWith("Invalid ")?400:503).json({error:"Factory archive unavailable; review exact product first."});}});
  router.get("/revenue",wrap(s=>revenueReport(s,{durable:hookConfig.durable,ingestionEnabled:enabled()})));
  router.get("/orders/readiness",wrap(s=>({enabled:enabled(),configured:configured(),durable:hookConfig.durable,databaseReachable:hookConfig.durable,capacity:orderCapacity(s),storageMonitoring:storageStatus(),liveEventVerified:false})));
  router.get("/scheduler",wrap(s=>schedulerReport(s,{durable:hookConfig.durable})));
