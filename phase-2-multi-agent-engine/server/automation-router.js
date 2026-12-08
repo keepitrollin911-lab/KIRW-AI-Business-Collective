@@ -10,8 +10,12 @@ import {readiness,reviewBuyer,exportArchive,findOutput,buyerPackage} from "./aut
 import {storefront,verifyPayhip,prepareListing,recordListingLink,retireListing,listingStatus} from "./automation-storefront.js";
 import {platforms,prepareDistribution,distributionStatus,reviewDistribution,reportPosted,cancelDistribution} from "./automation-distribution.js";
 import {executeSpecialists} from "./automation-specialists.js";
-export function createAutomationRouter({token="",connectionString="",intervalMs=30000,researchEnabled=false,ollamaModel="",compatibleModel="",ffmpegEnabled=false,youtubeToken="",payhipApiKey=""}={}){
+import {webhookEnabled,authenticateEvent,parseEvent,ingestEvent,orderStatus} from "./automation-orders.js";
+export function createAutomationRouter({token="",connectionString="",intervalMs=30000,researchEnabled=false,ollamaModel="",compatibleModel="",ffmpegEnabled=false,youtubeToken="",payhipApiKey="",payhipHookSecret=""}={}){
  const router=express.Router(),store=createAutomationStore({connectionString});
+ const hookConfig={apiKey:payhipApiKey,hookSecret:payhipHookSecret,durable:store.mode==="postgres"};
+ // The webhook is authenticated separately from owner endpoints. No customer data in responses or logs.
+ router.post("/webhooks/payhip/:secret",async(req,res)=>{res.setHeader("Cache-Control","no-store");if(!webhookEnabled(hookConfig))return res.status(503).json({error:"Order ingestion disabled"});if(!authenticateEvent(req.body,req.params.secret,hookConfig))return res.status(401).json({error:"Unauthorized event"});let event;try{event=parseEvent(req.body);}catch{return res.status(400).json({error:"Invalid event"});}try{await store.transact(s=>ingestEvent(s,event));return res.status(200).json({ok:true});}catch{return res.status(503).json({error:"Event storage unavailable"});}});
  router.use((req,res,next)=>{
   res.setHeader("Cache-Control","no-store");
   if(!token)return res.status(503).json({error:"Automation locked: configure KIRW_OWNER_TOKEN on the server."});
@@ -20,7 +24,7 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
   next();
  });
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
- router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s),platforms,distribution:distributionStatus(s)})));
+ router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s),platforms,distribution:distributionStatus(s),orderIngestion:{enabled:webhookEnabled(hookConfig),durable:hookConfig.durable},orders:orderStatus(s)})));
  router.post("/pause",wrap((s,req)=>{pause(s,req.body?.paused);return status(s,store.mode)}));
  router.post("/schedules",wrap((s,req)=>addSchedule(s,req.body||{})));
  router.patch("/schedules/:id",wrap((s,req)=>toggleSchedule(s,req.params.id,req.body?.enabled)));
