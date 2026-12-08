@@ -1,3 +1,4 @@
+import {divisionEnabled} from "./automation-command.js";
 import {publicResearch,localIntelligence} from "./automation-adapters.js";
 import {mediaPlan} from "./automation-production.js";
 import {publishManifest} from "./automation-growth.js";
@@ -7,7 +8,7 @@ export function augment(run){return {...run,production:mediaPlan(run),publicatio
 export function claimEnrichment(s,now=Date.now()){
  if(s.paused)return null;
  for(const run of [...s.runs].reverse())for(const output of run.outputs){
-  const e=output.enrichment;if(!e)continue;
+  const e=output.enrichment;if(!e||!divisionEnabled(s,output.id))continue;
   if(e.state==="complete"||e.state==="unavailable"||(e.state==="running"&&e.until>now)||(e.retryAt&&e.retryAt>now))continue;
   if(e.attempts>=2){e.state="unavailable";continue;}
   const lease=randomUUID();output.enrichment={state:"running",attempts:e.attempts+1,until:now+60000,lease};
