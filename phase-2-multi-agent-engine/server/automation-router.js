@@ -1,3 +1,4 @@
+import {issueSession,validSession,sessionCookie,cookieValue} from "./owner-session.js";
 import {readinessReport} from "./automation-readiness.js";
 import {makeBackup} from "./automation-backup.js";
 import express from "express";
@@ -34,9 +35,14 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
   res.setHeader("Cache-Control","no-store");
   if(!token)return res.status(503).json({error:"Automation locked: configure KIRW_OWNER_TOKEN on the server."});
   const a=Buffer.from(req.get("Authorization")||""),b=Buffer.from("Bearer "+token);
-  if(a.length!==b.length||!crypto.timingSafeEqual(a,b))return res.status(401).json({error:"Owner authorization required"});
+  const bearer=a.length===b.length&&crypto.timingSafeEqual(a,b);
+  const cookie=validSession(token,cookieValue(req.get("Cookie")));
+  if(!bearer&&(!cookie||(!["GET","HEAD"].includes(req.method)&&req.get("X-KIRW-Session")!=="1")))return res.status(401).json({error:"Owner authorization required"});
+  if(req.path==="/session"&&req.method==="POST"&&!bearer)return res.status(401).json({error:"Owner token required"});
   next();
  });
+ router.post("/session",(req,res)=>{res.setHeader("Set-Cookie",sessionCookie(issueSession(token)));res.json({ok:true});});
+ router.delete("/session",(req,res)=>{res.setHeader("Set-Cookie",sessionCookie("",0));res.json({ok:true});});
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
  router.get("/backup",async(req,res)=>{res.setHeader("Cache-Control","no-store");res.setHeader("Content-Disposition","attachment; filename=kirw-automation-backup.json");try{res.json(await store.transact(s=>makeBackup(s)))}catch{res.status(503).json({error:"Backup unavailable"})}});
  router.get("/readiness",wrap(s=>readinessReport(s,{durable:hookConfig.durable,localAI:Boolean(ollamaModel||compatibleModel),youtube:Boolean(youtubeToken),pinterest:Boolean(pinterestToken),payhip:Boolean(payhipApiKey)})));
