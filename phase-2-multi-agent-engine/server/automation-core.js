@@ -1,4 +1,5 @@
 import {streams,runPrototype,runCollective,summarize,capabilities} from "../public/autopilot/engine.mjs";
+import {activeDivisions,divisionEnabled} from "./automation-command.js";
 import {randomUUID} from "node:crypto";
 import {augment} from "./automation-orchestration.js";
 import {optimize} from "./automation-growth.js";
@@ -36,13 +37,16 @@ export function execute(s,input,now=Date.now()){
  if(typeof key!=="string"||!/^[a-zA-Z0-9:_-]{1,120}$/.test(key))throw Error("Valid request key required");
  const previous=s.runs.find(x=>x.key===key);if(previous){if(previous.scope!==name||previous.topic!==idea)throw Error("Request key already used for another input");return previous;}
  // Bound storage and CPU. Local deterministic execution has no external side effects.
- const out=(name==="all"?runCollective({topic:idea}):[runPrototype(name,{topic:idea})]).map(augment).map(o=>({...o,quality:inspectOutput(o)})).map(o=>({...o,specialists:executeSpecialists(o,s)}));
+ if(name!=="all"&&!divisionEnabled(s,name))throw Error("Invalid division: disabled");
+ const selected=name==="all"?activeDivisions(s).map(d=>d.id):[name];
+ if(!selected.length)throw Error("Invalid division: no enabled divisions");
+ const out=selected.map(id=>runPrototype(id,{topic:idea})).map(augment).map(o=>({...o,quality:inspectOutput(o)})).map(o=>({...o,specialists:executeSpecialists(o,s)}));
  const row={id:randomUUID(),key,scope:name,topic:idea,at:now,status:"local_drafts_only",summary:summarize(out),outputs:out};
  s.runs.unshift(row);s.runs=s.runs.slice(0,20);note(s,"local_run_completed",now);return row;
 }
 export function tick(s,now=Date.now()){
  if(s.paused)return null;
- const due=s.schedules.filter(x=>x.enabled&&x.nextAt<=now).sort((a,b)=>a.nextAt-b.nextAt)[0];
+ const due=s.schedules.filter(x=>x.enabled&&x.nextAt<=now&&(x.scope==="all"?activeDivisions(s).length>0:divisionEnabled(s,x.scope))).sort((a,b)=>a.nextAt-b.nextAt)[0];
  if(!due)return null;
  const result=execute(s,{scope:due.scope,topic:due.topic,key:"schedule:"+due.id+":"+due.nextAt},now);
  due.lastRunAt=now;due.nextAt=now+DAY;return result;
