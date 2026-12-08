@@ -1,3 +1,4 @@
+import {readinessReport} from "./automation-readiness.js";
 import {makeBackup} from "./automation-backup.js";
 import express from "express";
 import {factoryCatalog,factoryProduct,reviewFactory,factoryListing,factoryArchive} from "./automation-factory.js";
@@ -38,6 +39,7 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  });
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
  router.get("/backup",async(req,res)=>{res.setHeader("Cache-Control","no-store");res.setHeader("Content-Disposition","attachment; filename=kirw-automation-backup.json");try{res.json(await store.transact(s=>makeBackup(s)))}catch{res.status(503).json({error:"Backup unavailable"})}});
+ router.get("/readiness",wrap(s=>readinessReport(s,{durable:hookConfig.durable,localAI:Boolean(ollamaModel||compatibleModel),youtube:Boolean(youtubeToken),pinterest:Boolean(pinterestToken),payhip:Boolean(payhipApiKey)})));
  router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s),platforms,distribution:distributionStatus(s),orderIngestion:{enabled:enabled(),configured:configured(),durable:hookConfig.durable,databaseReachable:hookConfig.durable,capacity:orderCapacity(s)},orders:orderStatus(s),storageMonitoring:storageStatus(),integrationCommand:command(s),intelligence:intelligenceReport(s),operations:operationsReport(s,{durable:hookConfig.durable}),workforceCoordination:workforceCoordination(s),taskScheduler:schedulerReport(s,{durable:hookConfig.durable}),revenue:revenueReport(s,{durable:hookConfig.durable,ingestionEnabled:enabled()})})));
  router.get("/factory",wrap(s=>factoryCatalog(s)));
  router.post("/factory/create",wrap((s,req)=>{if(req.body?.confirmLocal!==true||!["digital","prompts"].includes(req.body.scope))throw Error("Invalid factory creation");const r=execute(s,req.body);return factoryProduct(s,r.id,req.body.scope);}));
