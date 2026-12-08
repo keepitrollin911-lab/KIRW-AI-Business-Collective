@@ -24,6 +24,7 @@ async function request(path,{method="GET",body,auth=false}={}){
 }
 const api=(path,options={})=>request("/api/automation"+path,{...options,auth:true});
 function render(){
+ $("connect").textContent=token?"Disconnect":"Owner access";$("connect").disabled=acting;
  const s=snapshot,v=ownerView(s),pub=publicStatus,m=s?.integrationCommand?.master;
  set("roles",count(v?.roles));set("specialists",count(v?.specialists));set("coreAgents",count(v?.core??pub?.agents));set("divisions",count(v?.divisions));set("budget",money(s?.dailyAiBudgetCents??(pub?.dailyAiBudgetUsd===0?0:undefined)));set("mode",pub?.externalAiCallsAllowed===false?"Local only":"Unknown");
  rows("systemRows",[["Server",pub?.ok===true?"Online":"Unknown",pub?.ok===true?"":"warn"],["Owner access",v?"Verified":"Locked",v?"":"warn"],["Master automation",v?(v.paused?"Paused":"Resumed"):"Unknown",v?.paused?"warn":""],["Scheduler",human(v?.scheduler)],["Persistence",v?(v.durable?"PostgreSQL":"Memory only"):"Unknown",v&&!v.durable?"warn":""],["Configured provider",pub?.providerConnected===true?"Configured":pub?.providerConnected===false?"Not configured":"Unknown"]]);
@@ -31,7 +32,7 @@ function render(){
  set("enabledDivisions",v?count(v.enabled)+" / "+count(v.divisions):"—");set("roleTasks",count(v?.latest?.tasks));set("exceptions",count(v?.latest?.exceptions));setMeter("divisionMeter",v?.enabled,v?.divisions);
  rows("queueRows",[["Recurring schedules",count(v?.queued?.scheduled)],["Operations cycles",count(v?.queued?.operations)],["Specialist retries",count(v?.queued?.specialistRetries)],["Dispatches today",v?count(v.dispatches)+" / "+count(v.limit):"—"],["Retained runs",s?count(s.runs?.length):"—"]]);setMeter("dispatchMeter",v?.dispatches,v?.limit);
  rows("securityRows",[["Paid AI",pub?.externalAiCallsAllowed===false?"Locked":"Unknown"],["External actions",s?s.externalActionsEnabled===false?"Locked":"Unknown":"Owner access"],["Subscriptions",s?s.subscriptionsEnabled===false?"Locked":"Unknown":"Owner access"],["Durable storage",v?flag(v.durable):"Unknown"],["Approval required",pub?flag(pub.approvalRequired):"Unknown"]]);
- $("go").disabled=!v?.canGo||acting;$("pause").disabled=!v||v.paused||acting;$("showRoster").disabled=!v;
+ $("go").disabled=!v?.canGo||acting||busy;$("pause").disabled=!v||v.paused||acting||busy;$("showRoster").disabled=!v;
  for(const n of nodes){const d=s?.integrationCommand?.divisions?.find(x=>x.id===n.id),ui=nodeMap.get(n.id);ui.btn.dataset.state=d?d.enabled?"enabled":"disabled":"unknown";ui.state.textContent=d?d.enabled?"Enabled":"Disabled":"Locked";ui.btn.setAttribute("aria-label",n.label+" · "+ui.state.textContent);pathMap.get(n.id)[1].classList.toggle("off",!d?.enabled||v?.paused===true);}
  list("events",s?(s.audit||[]).slice(0,7).map(a=>time(a.at)+" · "+human(a.action)):[],v?"No retained activity.":"Connect to view activity.");
  $("revenueRows").replaceChildren();const currencies=s?.revenue?.currencies||[];
