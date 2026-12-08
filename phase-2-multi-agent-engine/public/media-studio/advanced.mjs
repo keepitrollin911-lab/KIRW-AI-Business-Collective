@@ -1,0 +1,3 @@
+export function validateMediaURL(value){const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||! /\.(mp4|webm|ogg|mov)$/i.test(u.pathname))throw Error("Use an authorized direct HTTPS video file URL");return u.href}
+export function parseTranscript(text){return String(text).replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^WEBVTT|^NOTE|^\d+$|-->/.test(x)).map(x=>x.replace(/<[^>]*>/g,"").slice(0,160)).filter(Boolean).slice(0,12)}
+export function highlightCandidates(text){return parseTranscript(text).map((line,i)=>({line,index:i,score:Math.min(10,line.split(/\s+/).length)+(/\b(how|why|tip|step|learn)\b/i.test(line)?5:0)})).sort((a,b)=>b.score-a.score||a.index-b.index)}
