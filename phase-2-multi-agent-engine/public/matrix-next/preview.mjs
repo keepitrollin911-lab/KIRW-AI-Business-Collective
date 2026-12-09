@@ -46,8 +46,21 @@ function render(){
  rows("integrationRows",(s?.integrationCommand?.integrations||[]).map(x=>[x.name,human(x.state)]));if(!v)rows("integrationRows",[["Accounts","Owner access required"]]);
  set("terminal",v?(s.audit||[]).slice(0,10).map(a=>time(a.at)+" > "+human(a.action)).join("\n")||"No retained events":"Owner data unavailable; no shell access.");
  list("alerts",v?[...(!v.durable?["Storage is temporary; protect your backup."]:[]),...((m?.blockers||[]).map(human))]:[],v?"No reported blockers":"Owner access required.");
- const featured=[...["Research","Product","Creative","Growth","Sales","Quality"].map(x=>"core:"+x),...(s?.workforce?.specialists||[]).map(a=>a.id)];
- $("signals").replaceChildren(...featured.map(id=>{const a=s?.workforceCoordination?.metrics?.find(x=>x.id===id),profile=s?.workforce?.specialists?.find(x=>x.id===id);const b=element("button",(a?.name||profile?.name||id.replace("core:","")+" role")+" · "+(a?count(a.tasks)+" retained tasks":"No metrics"));b.dataset.identity=String(featured.indexOf(id)%6);b.type="button";b.disabled=!v;b.onclick=()=>openRole(id);return b}));
+ renderAgents();
+}
+function renderAgents(){
+ const s=snapshot,v=ownerView(s),q=$("agentSearch").value.trim().toLowerCase();
+ const profiles=v?[...["Research","Product","Creative","Growth","Sales","Quality"].map(name=>({id:"core:"+name,name:name+" role",divisionIds:[],dependsOn:[]})),...(s.workforce.specialists||[])]:[];
+ const visible=profiles.filter(p=>[p.name,p.id,...(p.divisionIds||[])].join(" ").toLowerCase().includes(q));
+ set("agentSummary",v?visible.length+" of "+profiles.length+" configured roles · retained metrics only":"Owner access required.");
+ $("signals").replaceChildren(...visible.map(p=>{
+ const a=s.workforceCoordination?.metrics?.find(x=>x.id===p.id),b=element("button",undefined,"agent-card");
+ b.type="button";b.dataset.identity=String(profiles.indexOf(p)%6);
+ const status=a?"Recorded metrics":"Configured · no metrics";
+ b.append(element("b",p.name,"agent-name"),element("span",status,"agent-status"),element("span",a?count(a.tasks)+" retained tasks · "+count(a.exceptions)+" exceptions":"Execution status unknown","agent-metrics"));
+ b.setAttribute("aria-label",p.name+" · "+status+" · open role details");b.onclick=()=>openRole(p.id);return b;
+ }));
+ if(v&&!visible.length)$("signals").append(element("p","No matching roles."));
 }
 async function refresh(){
  if(busy||acting)return;busy=true;const generation=epoch;render();
@@ -81,5 +94,5 @@ try{const p=JSON.parse(localStorage.getItem("kirw-visual-preferences")||"{}");if
 $("theme").onchange=preferences;$("reduceMotion").onchange=preferences;$("settingsOpen").onclick=()=>dialog("settingsDialog");
 const links=[...document.querySelectorAll(".dock a,footer a,.module-grid a")].map(a=>({href:a.getAttribute("href"),label:a.textContent.trim()}));function search(){const q=$("commandSearch").value.toLowerCase().trim();$("commandResults").replaceChildren(...links.filter(a=>a.label.toLowerCase().includes(q)).map(a=>{const el=element("a",a.label);el.href=a.href;el.onclick=()=> $("paletteDialog").close();return el}));if(!$("commandResults").children.length)$("commandResults").append(element("p","No matching module."))}
 $("commandSearch").oninput=search;$("paletteOpen").onclick=()=>{search();dialog("paletteDialog");$("commandSearch").focus()};document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();$("paletteOpen").click()}});
-$("resume").onclick=()=>$("go").click();$("stop").onclick=()=>{if(confirm("Emergency pause: stop future local dispatches. In-flight work may finish. Continue?"))act(()=>api("/pause",{method:"POST",body:{paused:true}}),"Master automation paused; in-flight work may finish.")};$("terminalRefresh").onclick=refresh;
+$("resume").onclick=()=>$("go").click();$("stop").onclick=()=>{if(confirm("Emergency pause: stop future local dispatches. In-flight work may finish. Continue?"))act(()=>api("/pause",{method:"POST",body:{paused:true}}),"Master automation paused; in-flight work may finish.")};$("terminalRefresh").onclick=refresh;$("agentSearch").oninput=renderAgents;
 render();refresh();setInterval(()=>{if(!document.hidden)refresh()},30000);
