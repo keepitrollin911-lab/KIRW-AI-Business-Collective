@@ -17,7 +17,7 @@ export const modules=Object.freeze([
  ["ledger","Original business builder","Existing product and ledger tools","Legacy","/gold-rush"],
  ["commander","Original agent commander","Existing agent workflow controls","Legacy","/commander.html"],
  ["legacy","Legacy dashboard","Previous dashboard interface","Legacy","/legacy-dashboard.html"],
- ["classic","Classic Matrix dashboard","Original production entry point","Legacy","/"]
+ ["classic","Classic Matrix dashboard","Original production entry point","Legacy","/matrix-classic/"]
 ].map(([id,title,description,category,path])=>Object.freeze({id,title,description,category,path})));
 export function filterModules(query=""){const q=String(query).trim().toLowerCase();return modules.filter(m=>[m.title,m.description,m.category].join(" ").toLowerCase().includes(q))}
 export function improvementView(s){
