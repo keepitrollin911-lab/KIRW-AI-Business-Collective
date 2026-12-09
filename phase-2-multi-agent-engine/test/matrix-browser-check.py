@@ -25,7 +25,7 @@ def test():
             page.goto("http://127.0.0.1:8765/matrix-next/",wait_until="domcontentloaded")
             page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
             assert page.locator("#missionToggle").is_disabled()
-            assert page.locator("#moduleCards a").count()==18
+            assert page.locator("#moduleCards a").count()==20
             assert page.locator("#go").is_disabled()
             assert page.locator("#stop").is_disabled()
             assert page.locator("#networkOpen").is_disabled()
@@ -156,7 +156,7 @@ def test():
         assert page.locator("#moduleCards a").count()==1
         assert page.locator("#moduleCards a").first.get_attribute("href")=="/factory/"
         page.locator("#moduleSearch").fill("")
-        assert page.locator("#moduleCards a").count()==18
+        assert page.locator("#moduleCards a").count()==20
         page.locator("#missionToggle").click()
         page.wait_for_function("document.querySelector('#missionState').textContent.startsWith('Paused')")
         assert state["writes"][-1]==("/api/automation/improvement/configure",{"enabled":True,"confirmLocal":True})
