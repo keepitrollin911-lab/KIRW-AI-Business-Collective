@@ -26,9 +26,15 @@ def test():
             page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
             assert page.locator("#go").is_disabled()
             assert page.locator("#stop").is_disabled()
+            assert page.locator("#networkOpen").is_disabled()
+            assert page.locator("#reactorOwner").inner_text()=="Locked"
             assert page.locator(".node").count()==15
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),f"horizontal overflow {width}"
             if width<=600:
+                assert page.locator(".mobile-dock").is_visible()
+                page.locator("#mobileMore").click()
+                assert page.locator("#paletteDialog").is_visible()
+                page.locator("#paletteDialog [data-close]").click()
                 assert page.locator(".node").first.bounding_box()["height"]>=44
                 assert page.evaluate("""() => {const a=[...document.querySelectorAll('.node')].map(x=>x.getBoundingClientRect());return a.every((r,i)=>a.slice(i+1).every(s=>r.right<=s.left+1||s.right<=r.left+1||r.bottom<=s.top+1||s.bottom<=r.top+1))}"""),f"overlap {width}"
             page.locator("#settingsOpen").click()
@@ -58,7 +64,7 @@ def test():
             if u.hostname!="127.0.0.1": return r.abort()
             if u.path=="/api/status": return r.fulfill(json={"ok":True,"agents":6,"externalAiCallsAllowed":False,"dailyAiBudgetUsd":0})
             if u.path=="/api/automation/status":
-                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[{"id":"test-specialist","name":"Fixture Specialist","divisionIds":["digital"],"dependsOn":[]}]},"runs":[{"id":"fixture-run"}],"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"revenue":{"currencies":[]}})
+                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[{"id":"test-specialist","name":"Fixture Specialist","divisionIds":["digital"],"dependsOn":["fixture-upstream"]},{"id":"fixture-upstream","name":"Upstream Fixture","divisionIds":["digital"],"dependsOn":[]}]},"runs":[{"id":"fixture-run"}],"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"revenue":{"currencies":[]}})
             if u.path=="/api/automation/runs/fixture-run":
                 return r.fulfill(json={"at":1760000000000,"outputs":[{"id":"digital","specialists":[{"id":"test-specialist","state":"draft_ready","detail":"Isolated fixture result"}]}]})
             if u.path in ["/api/automation/master-go","/api/automation/pause"]:
@@ -73,6 +79,17 @@ def test():
         page.on("dialog",lambda d:d.accept())
         page.goto("http://127.0.0.1:8765/matrix-next/",wait_until="domcontentloaded")
         page.wait_for_function("!document.querySelector('#go').disabled")
+        assert page.locator("#reactorOwner").inner_text()=="Verified"
+        assert page.locator("#reactorReady").inner_text()=="Paused"
+        page.locator("#networkOpen").click()
+        page.locator("#networkRole").select_option("test-specialist")
+        assert page.locator(".dependency-wire").count()==1
+        assert page.locator("#dependencyList").get_by_role("button",name="1. Upstream Fixture").is_visible()
+        page.locator("#dependencyList").get_by_role("button",name="1. Upstream Fixture").click()
+        assert page.locator("#networkRole").input_value()=="fixture-upstream"
+        page.locator("#agentNetworkDialog [data-close]").click()
+        assert not state["writes"]
+        print("PASS declared dependency network, navigation and reactor readiness")
         page.locator("#agentSearch").fill("Fixture Specialist")
         assert page.locator("#signals button").count()==1
         page.locator("#signals button").click()

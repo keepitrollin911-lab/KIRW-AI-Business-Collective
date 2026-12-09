@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),svgNS="http://www.w3.org/2000/svg";
 let token="",session=false,snapshot=null,publicStatus=null,selected=null,epoch=0,busy=false,acting=false,roleView=0;
 const set=(id,v)=>{$(id).textContent=v??"—"};
 const notice=v=>set("notice",v);
-function clearDetails(){roleView++;selected=null;for(const id of ["detailDialog","goDialog"]){if($(id).open)$(id).close();} $("detailBody").replaceChildren();$("topic").value="";$("confirmGo").checked=false;notice("");}
+function clearDetails(){roleView++;selected=null;for(const id of ["detailDialog","goDialog","agentNetworkDialog"]){if($(id).open)$(id).close();} $("detailBody").replaceChildren();$("topic").value="";$("confirmGo").checked=false;notice("");}
 function element(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el}
 function rows(id,entries){$(id).replaceChildren(...entries.map(([key,val,cls])=>{const d=element("div");d.append(element("dt",key),element("dd",val??"—",cls));return d}))}
 function list(id,values,empty){$(id).replaceChildren(...(values.length?values:[empty]).map(v=>element("li",v)))}
@@ -46,7 +46,20 @@ function render(){
  rows("integrationRows",(s?.integrationCommand?.integrations||[]).map(x=>[x.name,human(x.state)]));if(!v)rows("integrationRows",[["Accounts","Owner access required"]]);
  set("terminal",v?(s.audit||[]).slice(0,10).map(a=>time(a.at)+" > "+human(a.action)).join("\n")||"No retained events":"Owner data unavailable; no shell access.");
  list("alerts",v?[...(!v.durable?["Storage is temporary; protect your backup."]:[]),...((m?.blockers||[]).map(human))]:[],v?"No reported blockers":"Owner access required.");
- renderAgents();
+ set("reactorOwner",v?"Verified":"Locked");set("reactorReady",v?(v.paused?"Paused":v.canGo?"Enabled":"Unavailable"):"Unavailable");set("reactorExternal",s?.externalActionsEnabled===false?"Locked":"Unknown");$("networkOpen").disabled=!v||!(s?.workforce?.specialists||[]).length;document.body.dataset.reactor=acting?"request":!v?"locked":v.paused?"paused":v.canGo?"ready":"locked";
+ renderAgents();if($("agentNetworkDialog").open)renderDependencies();
+}
+function renderDependencies(){
+ const profiles=ownerView(snapshot)?snapshot.workforce.specialists||[]:[],sel=$("networkRole"),previous=sel.value;
+ sel.replaceChildren(...profiles.map(p=>{const o=element("option",p.name);o.value=p.id;return o}));if(profiles.some(p=>p.id===previous))sel.value=previous;
+ const profile=profiles.find(p=>p.id===sel.value),graph=$("dependencyGraph"),list=$("dependencyList");graph.replaceChildren();list.replaceChildren();$("networkDetails").disabled=!profile;
+ if(!profile){list.append(element("p","No authorized dependency data."));return}
+ const upstream=profiles.filter(p=>(profile.dependsOn||[]).includes(p.id)),downstream=profiles.filter(p=>(p.dependsOn||[]).includes(profile.id));
+ const svg=(tag,attrs,label)=>{const e=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(label!==undefined)e.textContent=label;graph.append(e);return e};
+ const groups=[{name:"Upstream",items:upstream,x:58},{name:"Downstream",items:downstream,x:262}];
+ for(const g of groups){svg("text",{x:g.x,y:17,"text-anchor":"middle",class:"dependency-label"},g.name);const shown=g.items.slice(0,6);shown.forEach((p,i)=>{const y=40+(i+1)*160/(shown.length+1);const x1=g.name==="Upstream"?g.x:160,x2=g.name==="Upstream"?160:g.x,y1=g.name==="Upstream"?y:110,y2=g.name==="Upstream"?110:y;svg("path",{d:"M"+x1+" "+y1+" L"+x2+" "+y2,class:"dependency-wire"});svg("circle",{cx:g.x,cy:y,r:12,class:"dependency-node"});svg("text",{x:g.x,y:y+3,"text-anchor":"middle",class:"dependency-label"},String(i+1))});}
+ svg("circle",{cx:160,cy:110,r:26,class:"dependency-center"});svg("text",{x:160,y:114,"text-anchor":"middle",class:"dependency-label"},"CORE");
+ list.append(element("p","Selected: "+profile.name));for(const g of groups){const section=element("section",undefined,"dependency-group");section.append(element("h3",g.name+" ("+g.items.length+")"));if(!g.items.length)section.append(element("p","None declared"));g.items.forEach((p,i)=>{const btn=element("button",(i+1)+". "+p.name);btn.type="button";btn.onclick=()=>{sel.value=p.id;renderDependencies()};section.append(btn)});list.append(section)}if(upstream.length>6||downstream.length>6)list.append(element("p","Diagram shows first six per direction; all dependencies are listed."));
 }
 function renderAgents(){
  const s=snapshot,v=ownerView(s),q=$("agentSearch").value.trim().toLowerCase();
@@ -95,5 +108,5 @@ try{const p=JSON.parse(localStorage.getItem("kirw-visual-preferences")||"{}");if
 $("theme").onchange=preferences;$("reduceMotion").onchange=preferences;$("settingsOpen").onclick=()=>dialog("settingsDialog");
 const links=[...document.querySelectorAll(".dock a,footer a,.module-grid a")].map(a=>({href:a.getAttribute("href"),label:a.textContent.trim()}));function search(){const q=$("commandSearch").value.toLowerCase().trim();$("commandResults").replaceChildren(...links.filter(a=>a.label.toLowerCase().includes(q)).map(a=>{const el=element("a",a.label);el.href=a.href;el.onclick=()=> $("paletteDialog").close();return el}));if(!$("commandResults").children.length)$("commandResults").append(element("p","No matching module."))}
 $("commandSearch").oninput=search;$("paletteOpen").onclick=()=>{search();dialog("paletteDialog");$("commandSearch").focus()};document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();$("paletteOpen").click()}});
-$("resume").onclick=()=>$("go").click();$("stop").onclick=()=>{if(confirm("Emergency pause: stop future local dispatches. In-flight work may finish. Continue?"))act(()=>api("/pause",{method:"POST",body:{paused:true}}),"Master automation paused; in-flight work may finish.")};$("terminalRefresh").onclick=refresh;$("agentSearch").oninput=renderAgents;
+$("resume").onclick=()=>$("go").click();$("stop").onclick=()=>{if(confirm("Emergency pause: stop future local dispatches. In-flight work may finish. Continue?"))act(()=>api("/pause",{method:"POST",body:{paused:true}}),"Master automation paused; in-flight work may finish.")};$("terminalRefresh").onclick=refresh;$("agentSearch").oninput=renderAgents;$("networkOpen").onclick=()=>{renderDependencies();dialog("agentNetworkDialog")};$("networkRole").onchange=renderDependencies;$("networkDetails").onclick=()=>{const id=$("networkRole").value;if(!ownerView(snapshot)||!snapshot.workforce.specialists.some(p=>p.id===id))return;$("agentNetworkDialog").close();openRole(id)};$("mobileMore").onclick=()=>$("paletteOpen").click();
 render();refresh();setInterval(()=>{if(!document.hidden)refresh()},30000);
