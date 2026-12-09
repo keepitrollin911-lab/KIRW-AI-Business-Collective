@@ -30,6 +30,15 @@ def test():
                 assert page.locator(".quantum-console .quantum-globe").count()==1
                 assert page.locator(".console-flow span").count()==5
                 assert page.locator(".core-instrument i").count()==3
+                assert page.locator("#matrixRain .rain-column").count()==16
+                assert page.locator("#matrixRain").is_hidden()
+                assert page.locator(".circuit-substrate").count()==1
+                assert page.locator(".dock a").first.get_attribute("href")=="/matrix-quantum/"
+                page.locator("#atmosphereToggle").click()
+                assert page.locator("body").get_attribute("data-atmosphere")=="off"
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
+                assert page.locator("#atmosphereToggle").get_attribute("aria-pressed")=="false"
                 assert page.locator(".console-key span").count()==3
                 assert page.locator(".core-instrument").evaluate("(el)=>getComputedStyle(el).animationName")=="none"
                 if width<=600:
@@ -116,10 +125,19 @@ def test():
         page.locator("#revenueCurrency").select_option("USD")
         assert page.locator("#revenueChart .revenue-total").inner_text()=="$15.00"
         assert page.locator("#revenueChart .revenue-bar").count()==2
+        if PREVIEW=="/matrix-quantum/":
+            assert page.locator(".quantum-bar-side").count()==2
+            page.locator("#chartDepth").click()
+            assert page.locator(".quantum-facets").is_hidden()
+            assert page.locator("#revenueChart .revenue-total").inner_text()=="$15.00"
+            page.locator("#chartDepth").click()
+            assert page.locator(".quantum-facets").is_visible()
         page.locator("#revenueMeasure").select_option("reportedGrossMinor")
         assert page.locator("#revenueChart .revenue-total").inner_text()=="$16.00"
         page.locator("#revenueCurrency").select_option("EUR")
         assert page.locator("#revenueChart .revenue-bar").count()==1
+        if PREVIEW=="/matrix-quantum/":
+            assert page.locator(".quantum-bar-side").count()==1
         assert "7.00" in page.locator("#revenueChart .revenue-total").inner_text()
         page.locator("#revenueChart summary").click()
         assert page.locator("#revenueChart tbody tr").count()==1
