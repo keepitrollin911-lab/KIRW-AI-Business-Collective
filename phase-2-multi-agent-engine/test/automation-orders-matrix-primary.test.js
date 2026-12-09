@@ -14,6 +14,8 @@ test("primary Matrix and every directory destination serve the intended existing
  assert.equal(await get("/"),read("matrix-next/index.html"));
  assert.equal(await get("/matrix-next/"),read("matrix-next/index.html"));
  assert.equal(await get("/matrix-classic/"),read("index.html"));
+ assert.equal(await get("/matrix-quantum/"),read("matrix-quantum/index.html"));
+ assert.equal(await get("/matrix-quantum/quantum.css"),read("matrix-quantum/quantum.css"));
  for(const m of modules){const name=m.path==="/matrix-classic/"?"index.html":m.path.endsWith("/")?m.path.slice(1)+"index.html":m.path.endsWith(".html")?m.path.slice(1):m.path.slice(1)+"/index.html";assert.equal(await get(m.path),read(name),m.path+" must not silently fall back to the wrong page");}
  assert.equal((await fetch(base+"/api/automation/status")).status,401);
  const auth=await fetch(base+"/api/automation/status",{headers:{Authorization:"Bearer isolated-test-owner"}});assert.equal(auth.status,200);const data=await auth.json();assert.equal(data.paused,true);assert.equal(data.externalActionsEnabled,false);
