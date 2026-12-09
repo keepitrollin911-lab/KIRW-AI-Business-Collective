@@ -1,9 +1,9 @@
 import {nodes,count,percent,flag,human,time,money,ownerView} from "../matrix-view.mjs";
 const $=id=>document.getElementById(id),svgNS="http://www.w3.org/2000/svg";
-let token="",session=false,snapshot=null,publicStatus=null,selected=null,epoch=0,busy=false,acting=false;
+let token="",session=false,snapshot=null,publicStatus=null,selected=null,epoch=0,busy=false,acting=false,roleView=0;
 const set=(id,v)=>{$(id).textContent=v??"—"};
 const notice=v=>set("notice",v);
-function clearDetails(){selected=null;for(const id of ["detailDialog","goDialog"]){if($(id).open)$(id).close();} $("detailBody").replaceChildren();$("topic").value="";$("confirmGo").checked=false;notice("");}
+function clearDetails(){roleView++;selected=null;for(const id of ["detailDialog","goDialog"]){if($(id).open)$(id).close();} $("detailBody").replaceChildren();$("topic").value="";$("confirmGo").checked=false;notice("");}
 function element(tag,text,cls){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(cls)el.className=cls;return el}
 function rows(id,entries){$(id).replaceChildren(...entries.map(([key,val,cls])=>{const d=element("div");d.append(element("dt",key),element("dd",val??"—",cls));return d}))}
 function list(id,values,empty){$(id).replaceChildren(...(values.length?values:[empty]).map(v=>element("li",v)))}
@@ -46,8 +46,21 @@ function render(){
  rows("integrationRows",(s?.integrationCommand?.integrations||[]).map(x=>[x.name,human(x.state)]));if(!v)rows("integrationRows",[["Accounts","Owner access required"]]);
  set("terminal",v?(s.audit||[]).slice(0,10).map(a=>time(a.at)+" > "+human(a.action)).join("\n")||"No retained events":"Owner data unavailable; no shell access.");
  list("alerts",v?[...(!v.durable?["Storage is temporary; protect your backup."]:[]),...((m?.blockers||[]).map(human))]:[],v?"No reported blockers":"Owner access required.");
- const featured=[...["Research","Product","Creative","Growth","Sales","Quality"].map(x=>"core:"+x),...(s?.workforce?.specialists||[]).map(a=>a.id)];
- $("signals").replaceChildren(...featured.map(id=>{const a=s?.workforceCoordination?.metrics?.find(x=>x.id===id),profile=s?.workforce?.specialists?.find(x=>x.id===id);const b=element("button",(a?.name||profile?.name||id.replace("core:","")+" role")+" · "+(a?count(a.tasks)+" retained tasks":"No metrics"));b.dataset.identity=String(featured.indexOf(id)%6);b.type="button";b.disabled=!v;b.onclick=()=>openRole(id);return b}));
+ renderAgents();
+}
+function renderAgents(){
+ const s=snapshot,v=ownerView(s),q=$("agentSearch").value.trim().toLowerCase();
+ const profiles=v?[...["Research","Product","Creative","Growth","Sales","Quality"].map(name=>({id:"core:"+name,name:name+" role",divisionIds:[],dependsOn:[]})),...(s.workforce.specialists||[])]:[];
+ const visible=profiles.filter(p=>[p.name,p.id,...(p.divisionIds||[])].join(" ").toLowerCase().includes(q));
+ set("agentSummary",v?visible.length+" of "+profiles.length+" configured roles · retained metrics only":"Owner access required.");
+ $("signals").replaceChildren(...visible.map(p=>{
+ const a=s.workforceCoordination?.metrics?.find(x=>x.id===p.id),b=element("button",undefined,"agent-card");
+ b.type="button";b.dataset.identity=String(profiles.indexOf(p)%6);
+ const status=a?"Recorded metrics":"Configured · no metrics";
+ b.append(element("b",p.name,"agent-name"),element("span",status,"agent-status"),element("span",a?count(a.tasks)+" retained tasks · "+count(a.exceptions)+" exceptions":"Execution status unknown","agent-metrics"));
+ b.setAttribute("aria-label",p.name+" · "+status+" · open role details");b.onclick=()=>openRole(p.id);return b;
+ }));
+ if(v&&!visible.length)$("signals").append(element("p","No matching roles."));
 }
 async function refresh(){
  if(busy||acting)return;busy=true;const generation=epoch;render();
@@ -57,19 +70,20 @@ async function refresh(){
  finally{busy=false;render();if(generation!==epoch)refresh();else if(selected&&$("detailDialog").open)openDivision(selected);}
 }
 function openDivision(id){
+ roleView++;
  selected=id;const n=nodes.find(x=>x.id===id),d=snapshot?.integrationCommand?.divisions?.find(x=>x.id===id);
  set("detailTitle",n.label);$("detailBody").replaceChildren();detail("Status",d?d.enabled?"Enabled for local drafts":"Disabled":"Owner access required");
  if(d){detail("Channels",(d.channels||[]).join(", "));const a=snapshot.workforceCoordination?.divisions?.find(x=>x.id===id);if(a){detail("Retained runs",count(a.runs));detail("Latest review exceptions",count(a.reviewRequired));}const rec=snapshot.workforce?.latestRecommendations?.find(x=>x.division===id);if(rec)detail("Master Commander",human(rec.action));}
  $("divisionToggle").hidden=!d;$("divisionToggle").textContent=d?.enabled?"Disable division":"Enable division";$("divisionToggle").disabled=acting||busy;$("divisionRun").hidden=!d;$("divisionRun").disabled=!d?.enabled||snapshot?.paused!==false||acting||busy;dialog("detailDialog");
 }
-function openRole(id){selected=null;$("divisionToggle").hidden=$("divisionRun").hidden=true;const a=snapshot?.workforceCoordination?.metrics?.find(x=>x.id===id);set("detailTitle",a?.name||id.replace("core:",""));$("detailBody").replaceChildren();const profile=snapshot?.workforce?.specialists?.find(x=>x.id===id);if(profile){detail("Eligible divisions",(profile.divisionIds||[]).map(human).join(", "));detail("Communication dependencies",(profile.dependsOn||[]).map(human).join(", ")||"None declared")}detail("Status",a?"Retained metrics available":"Configured profile; no retained metrics");detail("Current execution","Not reported by server");detail("Revenue attribution","Not measured");detail("History","Retained aggregate metrics below; per-role event timeline not available.");if(a){detail("Retained tasks",count(a.tasks));detail("Drafts / passed checks",count(a.drafts)+" / "+count(a.checks));detail("Exceptions",count(a.exceptions))}dialog("detailDialog")}
+function openRole(id){const generation=++roleView;selected=null;$("divisionToggle").hidden=$("divisionRun").hidden=true;const a=snapshot?.workforceCoordination?.metrics?.find(x=>x.id===id);set("detailTitle",a?.name||id.replace("core:",""));$("detailBody").replaceChildren();const profile=snapshot?.workforce?.specialists?.find(x=>x.id===id);if(profile){detail("Eligible divisions",(profile.divisionIds||[]).map(human).join(", "));detail("Communication dependencies",(profile.dependsOn||[]).map(human).join(", ")||"None declared")}detail("Status",a?"Retained metrics available":"Configured profile; no retained metrics");detail("Current execution","Not reported by server");detail("Revenue attribution","Not measured");detail("History","Inspect recorded specialist results from up to three latest retained runs. Not live telemetry.");if(a){detail("Retained tasks",count(a.tasks));detail("Drafts / passed checks",count(a.drafts)+" / "+count(a.checks));detail("Exceptions",count(a.exceptions))}if(profile){const history=element("div",undefined,"role-history"),load=element("button","Load recent recorded results");load.type="button";load.onclick=async()=>{load.disabled=true;history.replaceChildren(element("p","Reading retained results…"));const currentEpoch=epoch;try{const runs=(snapshot?.runs||[]).slice(0,3);const results=await Promise.allSettled(runs.map(r=>api("/runs/"+encodeURIComponent(r.id))));if(generation!==roleView||currentEpoch!==epoch||!$("detailDialog").open||!snapshot)return;history.replaceChildren();let n=0;for(const item of results){if(item.status!=="fulfilled")continue;const run=item.value;for(const output of run.outputs||[]){const task=(output.specialists||[]).find(t=>t.id===id);if(!task)continue;n++;const row=element("div",undefined,"detail-card");row.append(element("b",human(output.id)+" · "+human(task.state)),element("small",time(run.at)),element("small",task.detail||"No recorded detail"));history.append(row)}}if(!n)history.append(element("p","No matching results in the requested runs."));if(results.some(x=>x.status==="rejected"))history.append(element("p","Some retained runs could not be read."));}catch{if(generation===roleView&&currentEpoch===epoch&&$("detailDialog").open)history.replaceChildren(element("p","Recorded history unavailable."))}finally{load.disabled=false}};$("detailBody").append(load,history)}dialog("detailDialog")}
 async function act(fn,success){
  if(acting||busy||!snapshot||(!token&&!session)){notice("Refresh in progress or owner access required; no action sent.");return;}acting=true;render();try{await fn();notice(success);}catch(e){notice(e.message+" Refresh before retrying if execution is uncertain.");}finally{acting=false;await refresh();if(selected&&$("detailDialog").open)openDivision(selected);}
 }
 $("refresh").onclick=()=>refresh();$("connect").onclick=async()=>{if(token||session){try{await api("/session",{method:"DELETE"});epoch++;token="";session=false;snapshot=null;clearDetails();render();refresh();}catch(e){notice(e.message)}}else dialog("authDialog")};
 $("authForm").onsubmit=async e=>{e.preventDefault();token=$("ownerToken").value.trim();$("ownerToken").value="";try{await api("/session",{method:"POST"});session=true;token="";epoch++;snapshot=null;$("authDialog").close();render();refresh();}catch(e){token="";notice(e.message);$("authDialog").close();render();}};
 for(const b of document.querySelectorAll("[data-close]"))b.onclick=()=>$(b.dataset.close).close();
-$("showRoster").onclick=()=>{selected=null;$("divisionToggle").hidden=$("divisionRun").hidden=true;set("detailTitle","Configured workforce");$("detailBody").replaceChildren();for(const a of ["Research","Product","Creative","Growth","Sales","Quality"])detail(a+" Agent","Original sequential agent profile");for(const a of snapshot?.workforce?.specialists||[]){const m=snapshot?.workforceCoordination?.metrics?.find(x=>x.id===a.id);detail(a.name,count(a.divisionIds?.length)+" eligible divisions · "+count(m?.tasks)+" retained tasks");}dialog("detailDialog")};
+$("showRoster").onclick=()=>{roleView++;selected=null;$("divisionToggle").hidden=$("divisionRun").hidden=true;set("detailTitle","Configured workforce");$("detailBody").replaceChildren();for(const a of ["Research","Product","Creative","Growth","Sales","Quality"])detail(a+" Agent","Original sequential agent profile");for(const a of snapshot?.workforce?.specialists||[]){const m=snapshot?.workforceCoordination?.metrics?.find(x=>x.id===a.id);detail(a.name,count(a.divisionIds?.length)+" eligible divisions · "+count(m?.tasks)+" retained tasks");}dialog("detailDialog")};
 $("divisionToggle").onclick=()=>{const id=selected,d=snapshot?.integrationCommand?.divisions?.find(x=>x.id===id);if(d&&confirm((d.enabled?"Disable ":"Enable ")+d.name+"?"))act(()=>api("/divisions/"+encodeURIComponent(id),{method:"PATCH",body:{enabled:!d.enabled}}),"Division updated.");};
 $("divisionRun").onclick=()=>{const id=selected,d=snapshot?.integrationCommand?.divisions?.find(x=>x.id===id);if(d?.enabled&&!snapshot.paused&&confirm("Generate local drafts for "+d.name+"? No external publishing or spending."))act(()=>api("/run",{method:"POST",body:{scope:id,key:crypto.randomUUID()}}),"Local run accepted.");};
 $("pause").onclick=()=>{if(confirm("Pause master automation?"))act(()=>api("/pause",{method:"POST",body:{paused:true}}),"Master automation paused.");};
@@ -81,5 +95,5 @@ try{const p=JSON.parse(localStorage.getItem("kirw-visual-preferences")||"{}");if
 $("theme").onchange=preferences;$("reduceMotion").onchange=preferences;$("settingsOpen").onclick=()=>dialog("settingsDialog");
 const links=[...document.querySelectorAll(".dock a,footer a,.module-grid a")].map(a=>({href:a.getAttribute("href"),label:a.textContent.trim()}));function search(){const q=$("commandSearch").value.toLowerCase().trim();$("commandResults").replaceChildren(...links.filter(a=>a.label.toLowerCase().includes(q)).map(a=>{const el=element("a",a.label);el.href=a.href;el.onclick=()=> $("paletteDialog").close();return el}));if(!$("commandResults").children.length)$("commandResults").append(element("p","No matching module."))}
 $("commandSearch").oninput=search;$("paletteOpen").onclick=()=>{search();dialog("paletteDialog");$("commandSearch").focus()};document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();$("paletteOpen").click()}});
-$("resume").onclick=()=>$("go").click();$("stop").onclick=()=>{if(confirm("Emergency pause: stop future local dispatches. In-flight work may finish. Continue?"))act(()=>api("/pause",{method:"POST",body:{paused:true}}),"Master automation paused; in-flight work may finish.")};$("terminalRefresh").onclick=refresh;
+$("resume").onclick=()=>$("go").click();$("stop").onclick=()=>{if(confirm("Emergency pause: stop future local dispatches. In-flight work may finish. Continue?"))act(()=>api("/pause",{method:"POST",body:{paused:true}}),"Master automation paused; in-flight work may finish.")};$("terminalRefresh").onclick=refresh;$("agentSearch").oninput=renderAgents;
 render();refresh();setInterval(()=>{if(!document.hidden)refresh()},30000);

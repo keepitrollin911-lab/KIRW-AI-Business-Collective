@@ -18,3 +18,11 @@ body[data-reduce=true] *,body[data-reduce=true] *::before,body[data-reduce=true]
 /* Small-screen modules become a real non-overlapping control grid. */
 @media(max-width:600px){.network{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;aspect-ratio:auto;max-height:none;padding:16px 8px;margin:0}.network svg{display:none}.network .core{grid-column:1/-1;position:relative;left:auto;top:auto;transform:none;justify-self:center;width:min(52%,180px);margin:24px 0}.network .go{grid-column:1/-1;position:relative;left:auto;top:auto;transform:none;justify-self:stretch;width:auto;margin:8px 0}.network .node{position:relative;left:auto;top:auto;transform:none;width:auto;min-width:0;min-height:72px;padding:8px 4px;overflow-wrap:anywhere;font-size:12px}.network .node-icon{font-size:20px}.network .node-state{font-size:10px}.platform{display:none}.board-label{font-size:10px;padding:8px;letter-spacing:0}.metrics strong{font-size:20px}.module-grid .panel{min-width:0}.dock a{white-space:nowrap}.top-actions{flex-wrap:wrap}.top-actions button{flex:1 1 40%}}
 @media(prefers-reduced-motion:reduce){.board::before{animation:none}}
+
+/* V1.2 role cards: no simulated availability or task-completion percentages. */
+#agentSearch{width:100%;min-height:44px;background:var(--void);border:1px solid var(--edge);border-radius:8px;color:var(--white);font:14px var(--body);padding:8px;margin-top:8px}
+#agentSummary{font:12px/1.5 var(--mono);color:var(--steel)}
+.special-grid .agent-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left;min-height:120px;padding:12px 8px;position:relative;background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 8%,var(--obsidian)),var(--void))}
+.agent-card::before{border:1px solid var(--edge);border-radius:8px;min-width:32px;text-align:center;background:var(--obsidian)}
+.agent-name{font-size:13px;line-height:1.35;overflow-wrap:anywhere}.agent-status{color:var(--steel);font-size:11px}.agent-metrics{font:11px/1.5 var(--mono);color:var(--white)}
+@media(max-width:600px){.special-grid .agent-card{min-height:112px}.agent-name{font-size:14px}.agent-status,.agent-metrics{font-size:12px}}
