@@ -21,7 +21,7 @@ test("Matrix browser-logic harness: 15 clickable nodes, owner connect, 30-role i
  const html=await readFile(new URL("../public/index.html",import.meta.url),"utf8");
  const elements=new Map([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>[m[1],new Element()]));
  const $=id=>elements.get(id),s=fresh(),requests=[];
- let deny=false;
+ let deny=false,cookie=false;
  const original={document:globalThis.document,fetch:globalThis.fetch,confirm:globalThis.confirm,setInterval:globalThis.setInterval};
  const data=()=>({...status(s,"memory-only"),integrationCommand:integrationCommand(s,{owner:true}),taskScheduler:schedulerReport(s),workforceCoordination:workforceCoordination(s)});
  globalThis.document={getElementById:$,createElement:tag=>new Element(tag),createElementNS:(_,tag)=>new Element(tag),querySelectorAll:()=>[],hidden:false};
@@ -30,7 +30,8 @@ test("Matrix browser-logic harness: 15 clickable nodes, owner connect, 30-role i
   const body=o.body?JSON.parse(o.body):null;requests.push({path,method:o.method,body,auth:o.headers.Authorization});
   const json=(x,code=200)=>new Response(JSON.stringify(x),{status:code,headers:{"Content-Type":"application/json"}});
   if(path==="/api/status")return json({ok:true,agents:6,externalAiCallsAllowed:false,dailyAiBudgetUsd:0,approvalRequired:true});
-  if(deny||o.headers.Authorization!=="Bearer synthetic-ui-token")return json({error:"Unauthorized"},401);
+  if(path==="/api/automation/session"&&o.method==="POST"&&o.headers.Authorization==="Bearer synthetic-ui-token"){cookie=true;return json({ok:true});}
+  if(deny||(!cookie&&o.headers.Authorization!=="Bearer synthetic-ui-token"))return json({error:"Unauthorized"},401);
   if(path==="/api/automation/status")return json(data());
   if(path==="/api/automation/master-go"){assert.equal(body.confirmLocal,true);pause(s,false);execute(s,{scope:"all",topic:body.topic,key:body.key});return json({ok:true});}
   if(path==="/api/automation/pause"){pause(s,body.paused);return json({ok:true});}
@@ -39,7 +40,7 @@ test("Matrix browser-logic harness: 15 clickable nodes, owner connect, 30-role i
  };
  try{
   await import("../public/matrix.mjs?audit-harness");
-  await wait(()=>$("connection").textContent.includes("Connect with owner token"));
+  await wait(()=>$("connection").textContent.includes("Owner authorization rejected"));
   const buttons=$("network").children.filter(el=>el.tagName==="button");assert.equal(buttons.length,15);
   assert.equal($("go").disabled,true);
   for(const el of buttons){el.onclick();assert.equal($("detailDialog").open,true);assert.equal($("divisionToggle").hidden,true);$("detailDialog").close();}
@@ -57,7 +58,7 @@ test("Matrix browser-logic harness: 15 clickable nodes, owner connect, 30-role i
   deny=true;$("refresh").onclick();await wait(()=>$("roles").textContent==="—"&&$("go").disabled);
   assert.equal($("detailDialog").open,false);assert.equal($("detailBody").children.length,0);
   assert.equal($("connect").textContent,"Owner access");
-  assert.ok(requests.filter(x=>x.path!=="/api/status").every(x=>x.auth==="Bearer synthetic-ui-token"));
+  assert.equal(requests.filter(x=>x.auth==="Bearer synthetic-ui-token").length,1);assert.ok(requests.some(x=>x.path==="/api/automation/status"&&!x.auth));
  }finally{for(const [k,v] of Object.entries(original)){if(v===undefined)delete globalThis[k];else globalThis[k]=v}}
 });
 test("legacy pages have valid scripts and memory-only owner authentication",async()=>{
