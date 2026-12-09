@@ -140,7 +140,7 @@ def test():
         assert page.locator("#revenueChart .revenue-bar").count()==2
         if PREVIEW=="/matrix-quantum/":
             assert page.locator(".quantum-bar-side").count()==2
-            assert page.locator(".dial-label").inner_text()=="67%"
+            assert page.locator(".dial-label").text_content()=="67%"
             assert page.locator(".finance-readout strong").first.inner_text()=="$10.00"
             page.locator("#chartDepth").click()
             assert page.locator("#chartDepth").get_attribute("aria-pressed")=="false"
@@ -155,7 +155,7 @@ def test():
         assert page.locator("#revenueChart .revenue-bar").count()==1
         if PREVIEW=="/matrix-quantum/":
             assert page.locator(".quantum-bar-side").count()==1
-            assert page.locator(".dial-label").inner_text()=="100%"
+            assert page.locator(".dial-label").text_content()=="100%"
         assert "7.00" in page.locator("#revenueChart .revenue-total").inner_text()
         page.locator("#revenueChart summary").click()
         assert page.locator("#revenueChart tbody tr").count()==1
