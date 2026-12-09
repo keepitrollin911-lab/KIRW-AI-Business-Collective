@@ -5,6 +5,7 @@ try{const saved=JSON.parse(localStorage.getItem(key)||"{}");for(const k of ["rai
 function apply(){
  document.body.dataset.atmosphere=prefs.rain?"on":"off";
  document.body.dataset.chartDepth=prefs.depth?"on":"off";
+ for(const g of $("revenueChart").querySelectorAll(".quantum-facets"))g.style.display=prefs.depth?"":"none";
  for(const [id,k,label] of [["atmosphereToggle","rain","Atmosphere"],["chartDepth","depth","Depth"]]){
   $(id).setAttribute("aria-pressed",String(prefs[k]));$(id).textContent=label+" "+(prefs[k]?"on":"off");
  }
@@ -23,7 +24,7 @@ for(let i=0;i<16;i++){
 function decorate(){
  const svg=$("revenueChart").querySelector("svg.revenue-plot");
  if(!svg||svg.querySelector(".quantum-facets"))return;
- const group=document.createElementNS(ns,"g");group.setAttribute("class","quantum-facets");group.setAttribute("aria-hidden","true");
+ const group=document.createElementNS(ns,"g");group.setAttribute("class","quantum-facets");group.setAttribute("aria-hidden","true");group.style.display=prefs.depth?"":"none";
  for(const rect of svg.querySelectorAll("rect.revenue-bar")){
   const [x,y,w,h]=["x","y","width","height"].map(k=>Number(rect.getAttribute(k)));
   if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)continue;
