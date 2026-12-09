@@ -8,6 +8,7 @@ export const modules=Object.freeze([
  ["profit","Revenue optimizer","Owner-reported observations and revenue targets","Growth","/profit/"],
  ["revenue","Revenue intelligence","Retained purchase and refund notifications","Growth","/revenue/"],
  ["monetization","Growth and music studio","SEO drafts, affiliate and membership plans, original audio","Growth","/monetization/"],
+ ["supervised","Phase 9 supervised launch","Readiness gates and isolated product and recovery rehearsal","Operations","/supervised/"],
  ["launch-control","Commercial launch control","Order reviews, support drafts and bounded improvement cycle","Operations","/launch-control/"],
  ["launch","Launch kit","Existing launch preparation tools","Growth","/launch/"],
  ["automation","Automation management","Schedules, approvals and local execution","Operations","/automation/"],

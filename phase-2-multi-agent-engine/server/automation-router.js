@@ -1,3 +1,4 @@
+import {supervisedReport,rehearseLaunch} from "./automation-supervised.js";
 import {launchReport,reviewOrder,supportCase,closeSupport,configureLaunchCycle,claimLaunchCycle,finishLaunchCycle,researchLaunch} from "./automation-launch.js";
 import {seoDraft,addMonetizationPlan,monetizationReport,originalTrack} from "./automation-monetization.js";
 import {commercialReview,commercialReport,recordDeliveryCheck,clipPlan} from "./automation-commercial.js";
@@ -53,6 +54,8 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
  const foundationConfig={durable:hookConfig.durable,storageMetadata,payhipApiKey,youtubeToken,pinterestToken,ollamaModel,compatibleModel,researchEnabled};
  const launchConfig=()=>({durable:hookConfig.durable,researchEnabled,ingestionEnabled:enabled()});
+ router.get("/supervised",wrap(s=>supervisedReport(s,{...launchConfig(),storage:storageStatus()})));
+ router.post("/supervised/rehearse",wrap((_s,req)=>rehearseLaunch(req.body)));
  router.get("/launch-control",wrap(s=>launchReport(s,launchConfig())));
  router.post("/launch-control/review",wrap((s,req)=>reviewOrder(s,req.body,launchConfig())));
  router.post("/launch-control/support",wrap((s,req)=>supportCase(s,req.body,launchConfig())));
