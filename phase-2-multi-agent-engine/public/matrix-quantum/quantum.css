@@ -64,3 +64,25 @@
 .quantum-console .agent-card:before{border-radius:5px 11px;min-width:38px;padding:4px;box-shadow:inset 0 0 14px #00d9ff22,0 0 7px #00d9ff22}
 .quantum-console .mobile-dock a:hover,.quantum-console .mobile-dock button:hover{background:#123540}
 @media(max-width:600px){.quantum-console .network .node{min-height:84px;padding:10px 3px}.quantum-console .node .node-icon{font-size:23px}.quantum-console .network .go{min-height:60px;font-size:17px}.quantum-console .command-controls button{flex:1;min-height:48px;white-space:normal}.quantum-console .console-key{font-size:10px}.quantum-console .mobile-dock span{font-size:22px}.quantum-console .instrument-bank b{font-size:20px}.quantum-console .agent-card{min-height:124px}}
+
+/* V1.2: independent atmosphere and depth controls; no simulated telemetry. */
+.quantum-console .matrix-atmosphere{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden;opacity:.18;mask-image:linear-gradient(#000,transparent 88%)}
+.quantum-console .rain-column{position:absolute;left:calc(var(--column)*6.25%);top:-30%;font:12px/1.4 var(--mono);white-space:pre;text-align:center;color:var(--matrix);text-shadow:0 0 6px var(--matrix);animation:matrix-fall var(--speed) linear var(--delay) infinite;will-change:transform}
+@keyframes matrix-fall{from{transform:translateY(-35vh)}to{transform:translateY(135vh)}}
+.quantum-console[data-atmosphere=off] .matrix-atmosphere,.quantum-console[data-reduce=true] .matrix-atmosphere,.quantum-console[data-theme=performance] .matrix-atmosphere,.quantum-console[data-theme=stealth] .matrix-atmosphere{display:none}
+.quantum-console>header,.quantum-console>.console-banner,.quantum-console>.mission-nav,.quantum-console>.metrics,.quantum-console>main,.quantum-console>.mission-panel,.quantum-console>.module-grid,.quantum-console>.directory-panel,.quantum-console>footer{position:relative}
+.quantum-console .console-banner button,.financial-heading button{font:600 11px var(--body);min-height:44px;padding:6px 10px}
+.circuit-substrate{position:absolute;inset:5%;pointer-events:none;z-index:-2;border-radius:18px;opacity:.5;background:repeating-linear-gradient(90deg,transparent 0 24px,#00d9ff20 25px 26px,transparent 27px 55px),repeating-linear-gradient(0deg,transparent 0 38px,#00ff8816 39px 40px,transparent 41px 65px);mask-image:radial-gradient(ellipse,#000 20%,transparent 76%)}
+.circuit-substrate:after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#00d9ff35 48%,transparent 62%);background-size:220% 100%;animation:substrate-scan 12s linear infinite}
+@keyframes substrate-scan{to{background-position:-220% 0}}
+.quantum-console[data-atmosphere=off] .circuit-substrate:after,.quantum-console[data-reactor=paused] .circuit-substrate:after,.quantum-console[data-reactor=locked] .circuit-substrate:after{animation:none;opacity:0}
+.financial-deck{padding:8px;border:1px solid #00d9ff38;border-radius:6px 14px;background:linear-gradient(150deg,#102c36,#061118);box-shadow:inset 0 1px #ffffff18,0 8px 16px #0005;min-width:0}
+.financial-heading{display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:space-between;font:10px var(--mono);color:var(--gold)}
+.quantum-console .revenue-plot{overflow:hidden;box-shadow:0 6px 12px #0008,inset 0 0 24px #00d9ff1a}
+.quantum-bar-side{fill:#b18b20;opacity:.75;pointer-events:none}
+.quantum-console[data-chart-depth=off] .quantum-facets{display:none}
+.quantum-console[data-chart-depth=on] .revenue-bar{fill:#ffda55;stroke:#fff1a3;stroke-width:.4}
+.quantum-console .special-grid .agent-card{background:linear-gradient(145deg,#183943,#08151c 42%,#10262e);border-left:2px solid var(--accent);box-shadow:inset 0 1px #00d9ff33}
+.quantum-console .special-grid .agent-card:hover:not(:disabled){border-color:var(--cyan);box-shadow:0 0 14px #00d9ff33}
+@media(max-width:600px){.quantum-console .matrix-atmosphere{opacity:.10}.quantum-console .rain-column:nth-child(even){display:none}.quantum-console .console-banner button{min-height:44px}.quantum-console .financial-heading button{min-height:48px}.quantum-console .financial-deck{padding:6px}.quantum-console .mobile-dock{box-shadow:0 -4px 20px #00d9ff18}.quantum-console .mobile-dock a,.quantum-console .mobile-dock button{background:linear-gradient(180deg,#102d37,#07141b);border-radius:6px}.quantum-console .circuit-substrate{display:none}}
+@media(prefers-reduced-motion:reduce){.quantum-console .matrix-atmosphere{display:none}.quantum-console .circuit-substrate:after{display:none}}
