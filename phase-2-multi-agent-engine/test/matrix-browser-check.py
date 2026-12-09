@@ -128,10 +128,12 @@ def test():
         if PREVIEW=="/matrix-quantum/":
             assert page.locator(".quantum-bar-side").count()==2
             page.locator("#chartDepth").click()
-            assert page.locator(".quantum-facets").is_hidden()
+            assert page.locator("#chartDepth").get_attribute("aria-pressed")=="false"
+            assert page.locator(".quantum-facets").evaluate("(el)=>getComputedStyle(el).display")=="none"
             assert page.locator("#revenueChart .revenue-total").inner_text()=="$15.00"
             page.locator("#chartDepth").click()
-            assert page.locator(".quantum-facets").is_visible()
+            assert page.locator("#chartDepth").get_attribute("aria-pressed")=="true"
+            assert page.locator(".quantum-facets").evaluate("(el)=>getComputedStyle(el).display")!="none"
         page.locator("#revenueMeasure").select_option("reportedGrossMinor")
         assert page.locator("#revenueChart .revenue-total").inner_text()=="$16.00"
         page.locator("#revenueCurrency").select_option("EUR")
