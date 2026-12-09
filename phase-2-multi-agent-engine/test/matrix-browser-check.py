@@ -1,0 +1,54 @@
+from playwright.sync_api import sync_playwright
+import json
+from urllib.parse import urlparse
+
+# Test-only fixtures; never connect to production or provide real credentials.
+def test():
+    with sync_playwright() as p:
+        browser=p.chromium.launch(headless=True)
+        for width,height in [(360,800),(412,915),(768,1024),(1366,768),(1920,1080)]:
+            page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
+            errors=[]
+            writes=[]
+            page.on("pageerror",lambda error:errors.append(str(error)))
+            def route(r):
+                u=urlparse(r.request.url)
+                if u.hostname!="127.0.0.1":
+                    return r.abort()
+                if u.path=="/api/status":
+                    return r.fulfill(json={"ok":True,"agents":6,"externalAiCallsAllowed":False,"dailyAiBudgetUsd":0})
+                if u.path.startswith("/api/automation/"):
+                    if r.request.method!="GET": writes.append(r.request.method+" "+u.path)
+                    return r.fulfill(status=401,json={"error":"test owner locked"})
+                return r.continue_()
+            page.route("**/*",route)
+            page.goto("http://127.0.0.1:8765/matrix-next/",wait_until="domcontentloaded")
+            page.locator("#connection").get_by_text("Owner authorization rejected.",exact=True).wait_for() if False else page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
+            assert page.locator("#go").is_disabled()
+            assert page.locator("#stop").is_disabled()
+            assert page.locator(".node").count()==15
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"),f"horizontal overflow {width}"
+            if width<=600:
+                assert page.locator(".node").first.bounding_box()["height"]>=44
+                assert page.evaluate("""() => {const a=[...document.querySelectorAll('.node')].map(x=>x.getBoundingClientRect());return a.every((r,i)=>a.slice(i+1).every(s=>r.right<=s.left+1||s.right<=r.left+1||r.bottom<=s.top+1||s.bottom<=r.top+1))}"""),f"overlap {width}"
+            page.locator("#settingsOpen").click()
+            for mode in ["matrix","quantum","cyber","gold","stealth","performance"]:
+                page.locator("#theme").select_option(mode)
+                assert page.locator("body").get_attribute("data-theme")==mode
+            page.locator("#reduceMotion").check()
+            assert page.locator(".core").evaluate("(el)=>getComputedStyle(el,'::before').animationName")=="none"
+            page.locator("#settingsDialog [data-close]").click()
+            page.locator("#paletteOpen").click()
+            page.locator("#commandSearch").fill("factory")
+            assert page.locator("#commandResults a").first.is_visible()
+            page.locator("#paletteDialog [data-close]").click()
+            page.locator(".node").first.click()
+            assert page.locator("#detailDialog").is_visible()
+            assert page.locator("#divisionRun").is_hidden()
+            page.locator("#detailDialog [data-close]").click()
+            assert not writes,writes
+            assert not errors,errors
+            print(f"PASS {width}x{height}: no overflow, locked controls, themes, reduced motion, search, division dialog")
+            page.close()
+        browser.close()
+if __name__=="__main__": test()
