@@ -1,3 +1,4 @@
+import {profitReport,proposeReinvestment,reviewReinvestment} from "./automation-profit.js";
 import {socialReport,scheduleSocial} from "./automation-social.js";
 import {issueSession,validSession,sessionCookie,cookieValue} from "./owner-session.js";
 import {readinessReport} from "./automation-readiness.js";
@@ -56,6 +57,9 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.post("/factory/:id/:division/review",wrap((s,req)=>reviewFactory(s,req.params.id,req.params.division,req.body)));
  router.post("/factory/:id/:division/listing",wrap((s,req)=>factoryListing(s,req.params.id,req.params.division,req.body)));
  router.get("/factory/:id/:division/archive/:kind",async(req,res)=>{try{const z=await store.transact(s=>factoryArchive(s,req.params.id,req.params.division,req.params.kind));res.attachment(z.name).type("application/zip").send(z.bytes);}catch(e){res.status(String(e.message).startsWith("Invalid ")?400:503).json({error:"Factory archive unavailable; review exact product first."});}});
+ router.get("/profit",wrap(s=>profitReport(s)));
+ router.post("/profit/reinvestment",wrap((s,req)=>proposeReinvestment(s,req.body)));
+ router.post("/profit/reinvestment/:id/review",wrap((s,req)=>reviewReinvestment(s,req.params.id,req.body)));
  router.get("/revenue",wrap(s=>revenueReport(s,{durable:hookConfig.durable,ingestionEnabled:enabled()})));
  router.get("/orders/readiness",wrap(s=>({enabled:enabled(),configured:configured(),durable:hookConfig.durable,databaseReachable:hookConfig.durable,capacity:orderCapacity(s),storageMonitoring:storageStatus(),liveEventVerified:false})));
  router.get("/scheduler",wrap(s=>schedulerReport(s,{durable:hookConfig.durable})));
