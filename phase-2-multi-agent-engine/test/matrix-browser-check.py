@@ -64,7 +64,7 @@ def test():
             if u.hostname!="127.0.0.1": return r.abort()
             if u.path=="/api/status": return r.fulfill(json={"ok":True,"agents":6,"externalAiCallsAllowed":False,"dailyAiBudgetUsd":0})
             if u.path=="/api/automation/status":
-                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[{"id":"test-specialist","name":"Fixture Specialist","divisionIds":["digital"],"dependsOn":["fixture-upstream"]},{"id":"fixture-upstream","name":"Upstream Fixture","divisionIds":["digital"],"dependsOn":[]}]},"runs":[{"id":"fixture-run"}],"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"revenue":{"currencies":[]}})
+                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[{"id":"test-specialist","name":"Fixture Specialist","divisionIds":["digital"],"dependsOn":["fixture-upstream"]},{"id":"fixture-upstream","name":"Upstream Fixture","divisionIds":["digital"],"dependsOn":[]}]},"runs":[{"id":"fixture-run"}],"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"revenue":{"currencies":[{"currency":"USD","resolvedSubtotalMinor":1500,"paidOrders":2,"unresolvedOrders":0},{"currency":"EUR","resolvedSubtotalMinor":700,"paidOrders":1,"unresolvedOrders":0}],"dailyPurchaseCohorts":[{"currency":"USD","date":"2026-12-01","resolvedSubtotalMinor":500,"reportedGrossMinor":600,"reportedFullRefundMinor":100},{"currency":"USD","date":"2026-12-02","resolvedSubtotalMinor":1000,"reportedGrossMinor":1000,"reportedFullRefundMinor":0},{"currency":"EUR","date":"2026-12-02","resolvedSubtotalMinor":700,"reportedGrossMinor":700,"reportedFullRefundMinor":0}]}})
             if u.path=="/api/automation/runs/fixture-run":
                 return r.fulfill(json={"at":1760000000000,"outputs":[{"id":"digital","specialists":[{"id":"test-specialist","state":"draft_ready","detail":"Isolated fixture result"}]}]})
             if u.path in ["/api/automation/master-go","/api/automation/pause"]:
@@ -90,6 +90,35 @@ def test():
         page.locator("#agentNetworkDialog [data-close]").click()
         assert not state["writes"]
         print("PASS declared dependency network, navigation and reactor readiness")
+        page.locator("#revenueCurrency").select_option("USD")
+        assert page.locator("#revenueChart .revenue-total").inner_text()=="$15.00"
+        assert page.locator("#revenueChart .revenue-bar").count()==2
+        page.locator("#revenueMeasure").select_option("reportedGrossMinor")
+        assert page.locator("#revenueChart .revenue-total").inner_text()=="$16.00"
+        page.locator("#revenueCurrency").select_option("EUR")
+        assert page.locator("#revenueChart .revenue-bar").count()==1
+        assert "7.00" in page.locator("#revenueChart .revenue-total").inner_text()
+        page.locator("#revenueChart summary").click()
+        assert page.locator("#revenueChart tbody tr").count()==1
+        page.locator("#settingsOpen").click()
+        page.locator("#layoutMode").select_option("revenue")
+        page.locator("#density").select_option("compact")
+        page.locator('[data-panel="activity"]').uncheck()
+        page.locator("#settingsDialog [data-close]").click()
+        assert page.locator("#activity").is_hidden()
+        assert page.locator("#security").is_visible()
+        page.reload(wait_until="domcontentloaded")
+        page.wait_for_function("!document.querySelector('#go').disabled")
+        assert page.locator("body").get_attribute("data-layout")=="revenue"
+        assert page.locator("body").get_attribute("data-density")=="compact"
+        assert page.locator("#activity").is_hidden()
+        page.locator("#settingsOpen").click()
+        page.locator("#resetVisual").click()
+        page.locator("#settingsDialog [data-close]").click()
+        assert page.locator("#activity").is_visible()
+        assert page.locator("body").get_attribute("data-layout")=="balanced"
+        assert not state["writes"]
+        print("PASS currency isolation, revenue measure selection, visual preferences and reset")
         page.locator("#agentSearch").fill("Fixture Specialist")
         assert page.locator("#signals button").count()==1
         page.locator("#signals button").click()
