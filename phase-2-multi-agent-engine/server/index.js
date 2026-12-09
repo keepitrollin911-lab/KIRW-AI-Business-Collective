@@ -14,6 +14,10 @@ const root = path.resolve(__dirname, "..");
 const app = express();
 app.use(express.json({limit:"8mb"}));
 app.use((req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.setHeader("X-Frame-Options","DENY");res.setHeader("Referrer-Policy","no-referrer");res.setHeader("Permissions-Policy","camera=(), microphone=(), geolocation=()");next();});
+// Promote the tested Matrix UI; keep the original index and every existing API intact.
+app.get("/", (req,res)=>res.sendFile(path.join(root,"public","matrix-next","index.html")));
+app.get("/matrix-classic", (req,res)=>res.sendFile(path.join(root,"public","index.html")));
+app.get("/matrix-classic/", (req,res)=>res.sendFile(path.join(root,"public","index.html")));
 app.use(express.static(path.join(root, "public")));
 const agents = JSON.parse(fs.readFileSync(path.join(root,"config","agents.json"),"utf8"));
 const jobs = new Map();
