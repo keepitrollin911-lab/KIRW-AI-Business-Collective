@@ -1,5 +1,7 @@
 from playwright.sync_api import sync_playwright
 import json
+import os
+PREVIEW=os.environ.get('KIRW_MATRIX_TEST_PATH','/matrix-next/')
 from urllib.parse import urlparse
 
 # Test-only fixtures; never connect to production or provide real credentials.
@@ -22,8 +24,12 @@ def test():
                     return r.fulfill(status=401,json={"error":"test owner locked"})
                 return r.continue_()
             page.route("**/*",route)
-            page.goto("http://127.0.0.1:8765/matrix-next/",wait_until="domcontentloaded")
+            page.goto("http://127.0.0.1:8765"+PREVIEW,wait_until="domcontentloaded")
             page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
+            if PREVIEW=="/matrix-quantum/":
+                assert page.locator(".quantum-console .quantum-globe").count()==1
+                assert page.locator(".console-flow span").count()==5
+                assert page.locator(".console-banner a").get_attribute("href")=="/"
             assert page.locator("#missionToggle").is_disabled()
             assert page.locator("#moduleCards a").count()==21
             assert page.locator("#go").is_disabled()
@@ -87,7 +93,7 @@ def test():
             return r.continue_()
         page.route("**/*",owner_route)
         page.on("dialog",lambda d:d.accept())
-        page.goto("http://127.0.0.1:8765/matrix-next/",wait_until="domcontentloaded")
+        page.goto("http://127.0.0.1:8765"+PREVIEW,wait_until="domcontentloaded")
         page.wait_for_function("!document.querySelector('#go').disabled")
         assert page.locator("#reactorOwner").inner_text()=="Verified"
         assert page.locator("#reactorReady").inner_text()=="Paused"
