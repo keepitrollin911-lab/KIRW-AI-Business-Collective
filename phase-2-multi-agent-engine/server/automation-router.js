@@ -1,3 +1,4 @@
+import {launchReport,reviewOrder,supportCase,closeSupport,configureLaunchCycle,claimLaunchCycle,finishLaunchCycle,researchLaunch} from "./automation-launch.js";
 import {seoDraft,addMonetizationPlan,monetizationReport,originalTrack} from "./automation-monetization.js";
 import {commercialReview,commercialReport,recordDeliveryCheck,clipPlan} from "./automation-commercial.js";
 import {foundationReport,reserveFoundation,foundationAction,saveFoundation} from "./automation-foundation.js";
@@ -51,6 +52,12 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.delete("/session",(req,res)=>{res.setHeader("Set-Cookie",sessionCookie("",0));res.json({ok:true});});
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
  const foundationConfig={durable:hookConfig.durable,storageMetadata,payhipApiKey,youtubeToken,pinterestToken,ollamaModel,compatibleModel,researchEnabled};
+ const launchConfig=()=>({durable:hookConfig.durable,researchEnabled,ingestionEnabled:enabled()});
+ router.get("/launch-control",wrap(s=>launchReport(s,launchConfig())));
+ router.post("/launch-control/review",wrap((s,req)=>reviewOrder(s,req.body,launchConfig())));
+ router.post("/launch-control/support",wrap((s,req)=>supportCase(s,req.body,launchConfig())));
+ router.post("/launch-control/support/:id/close",wrap((s,req)=>closeSupport(s,req.params.id,req.body,launchConfig())));
+ router.post("/launch-control/cycle",wrap((s,req)=>configureLaunchCycle(s,req.body,launchConfig())));
  router.get("/monetization",wrap(s=>monetizationReport(s)));
  router.get("/monetization/seo/:id/:division",wrap((s,req)=>seoDraft(s,req.params.id,req.params.division)));
  router.post("/monetization/plans",wrap((s,req)=>addMonetizationPlan(s,req.body)));
@@ -121,7 +128,7 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.get("/runs/:id/:division/media/:asset",async(req,res)=>{try{const p=await store.transact(s=>s.runs.find(r=>r.id===req.params.id)?.outputs.find(o=>o.id===req.params.division)?.production||null);if(!p)return res.status(404).json({error:"Media plan not found"});const asset=req.params.asset;let data,type;if(asset==="poster.svg"){data=poster(p);type="image/svg+xml";}else if(asset==="captions.vtt"){data=captions(p);type="text/vtt";}else if(asset==="soundtrack.wav"){data=soundtrack();type="audio/wav";}else if(asset==="preview.mp4"){data=await renderPreview(p,{enabled:ffmpegEnabled});type="video/mp4";}else return res.status(404).json({error:"Unknown asset"});res.attachment(asset).type(type).send(data);}catch{res.status(503).json({error:"Media unavailable; optional FFmpeg requires configured runtime."});}});
  let busy=false;
  // No scheduling without owner token. Master pause defaults true; no external actions are available.
- const timer=token?setInterval(async()=>{if(busy)return;busy=true;try{await store.transact(s=>{improvementTick(s,{durable:hookConfig.durable});if(s.taskScheduler?.enabled)taskSchedulerTick(s,{durable:hookConfig.durable});else{const scheduled=tick(s);if(!scheduled)operationsTick(s,{durable:hookConfig.durable});}});if(researchEnabled||ollamaModel||compatibleModel){const claim=await store.transact(s=>claimEnrichment(s));if(claim){let result;try{result=await enrich(claim,{researchEnabled,ollamaModel,compatibleModel});}catch{result={error:true};}await store.transact(s=>finishEnrichment(s,claim,result));}}}catch{console.error("Automation tick failed; will retry on next interval");}finally{busy=false;}},intervalMs):null;
+ const timer=token?setInterval(async()=>{if(busy)return;busy=true;try{await store.transact(s=>{improvementTick(s,{durable:hookConfig.durable});if(s.taskScheduler?.enabled)taskSchedulerTick(s,{durable:hookConfig.durable});else{const scheduled=tick(s);if(!scheduled)operationsTick(s,{durable:hookConfig.durable});}});if(researchEnabled){const next=await store.transact(s=>claimLaunchCycle(s,launchConfig()));if(next){const evidence=await researchLaunch(next,launchConfig());await store.transact(s=>finishLaunchCycle(s,next,evidence,launchConfig()));}}if(researchEnabled||ollamaModel||compatibleModel){const claim=await store.transact(s=>claimEnrichment(s));if(claim){let result;try{result=await enrich(claim,{researchEnabled,ollamaModel,compatibleModel});}catch{result={error:true};}await store.transact(s=>finishEnrichment(s,claim,result));}}}catch{console.error("Automation tick failed; will retry on next interval");}finally{busy=false;}},intervalMs):null;
  timer?.unref();
  router.close=async()=>{if(timer)clearInterval(timer);await store.close();};
  return router;
