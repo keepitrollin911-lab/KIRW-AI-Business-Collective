@@ -1,3 +1,4 @@
+import {foundationReport,reserveFoundation,foundationAction,saveFoundation} from "./automation-foundation.js";
 import {improvementReport,configureImprovement,improvementTick,collectEvidence,saveEvidence} from "./automation-improvement.js";
 import {profitReport,proposeReinvestment,reviewReinvestment} from "./automation-profit.js";
 import {socialReport,scheduleSocial} from "./automation-social.js";
@@ -47,6 +48,9 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.post("/session",(req,res)=>{res.setHeader("Set-Cookie",sessionCookie(issueSession(token)));res.json({ok:true});});
  router.delete("/session",(req,res)=>{res.setHeader("Set-Cookie",sessionCookie("",0));res.json({ok:true});});
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
+ const foundationConfig={durable:hookConfig.durable,storageMetadata,payhipApiKey,youtubeToken,pinterestToken,ollamaModel,compatibleModel,researchEnabled};
+ router.get("/foundation",wrap(s=>foundationReport(s,foundationConfig)));
+ router.post("/foundation/:kind",async(req,res)=>{try{const kind=req.params.kind,topic=req.body?.topic||"";if(req.body?.confirmReadOnly!==true||typeof topic!=="string"||topic.length>100||(["research","intelligence"].includes(kind)&&!topic.trim()))return res.status(400).json({error:"Invalid read-only confirmation or topic"});await store.transact(s=>reserveFoundation(s,kind,foundationConfig));const result=await foundationAction(kind,topic,foundationConfig);res.json(await store.transact(s=>saveFoundation(s,kind,result)));}catch{return res.status(400).json({error:"Foundation action unavailable or rate limited"})}});
  router.get("/social",wrap(s=>socialReport(s)));
  router.post("/social/schedule",wrap((s,req)=>scheduleSocial(s,req.body)));
  router.get("/backup",async(req,res)=>{res.setHeader("Cache-Control","no-store");res.setHeader("Content-Disposition","attachment; filename=kirw-automation-backup.json");try{res.json(await store.transact(s=>makeBackup(s)))}catch{res.status(503).json({error:"Backup unavailable"})}});
