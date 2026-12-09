@@ -1,0 +1,17 @@
+{
+  "name": "KIRW Matrix Collective",
+  "short_name": "KIRW Matrix",
+  "start_url": "/matrix-next/",
+  "scope": "/matrix-next/",
+  "display": "standalone",
+  "background_color": "#050807",
+  "theme_color": "#050807",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
