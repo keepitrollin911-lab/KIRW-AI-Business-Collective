@@ -29,6 +29,13 @@ def test():
             if PREVIEW=="/matrix-quantum/":
                 assert page.locator(".quantum-console .quantum-globe").count()==1
                 assert page.locator(".console-flow span").count()==5
+                assert page.locator(".core-instrument i").count()==3
+                assert page.locator(".console-key span").count()==3
+                assert page.locator(".core-instrument").evaluate("(el)=>getComputedStyle(el).animationName")=="none"
+                if width<=600:
+                    assert page.locator("#go").bounding_box()["height"]>=60
+                    assert page.locator(".node").first.bounding_box()["height"]>=84
+                    assert page.locator(".mobile-dock a").first.bounding_box()["height"]>=52
                 assert page.locator(".console-banner a").get_attribute("href")=="/"
             assert page.locator("#missionToggle").is_disabled()
             assert page.locator("#moduleCards a").count()==21
