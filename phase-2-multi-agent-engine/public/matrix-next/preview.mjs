@@ -94,7 +94,7 @@ function renderAgents(){
  set("agentSummary",v?visible.length+" of "+profiles.length+" configured roles · retained metrics only":"Owner access required.");
  $("signals").replaceChildren(...visible.map(p=>{
  const a=s.workforceCoordination?.metrics?.find(x=>x.id===p.id),b=element("button",undefined,"agent-card");
- b.type="button";b.dataset.identity=String(profiles.indexOf(p)%6);
+ b.type="button";b.dataset.identity=String(profiles.indexOf(p)%6);b.dataset.processorIndex=String(profiles.indexOf(p));
  const status=a?"Recorded metrics":"Configured · no metrics";
  b.append(element("b",p.name,"agent-name"),element("span",status,"agent-status"),element("span",a?count(a.tasks)+" retained tasks · "+count(a.exceptions)+" exceptions":"Execution status unknown","agent-metrics"));
  b.setAttribute("aria-label",p.name+" · "+status+" · open role details");b.onclick=()=>openRole(p.id);return b;
