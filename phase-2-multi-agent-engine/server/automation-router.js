@@ -1,3 +1,4 @@
+import {seoDraft,addMonetizationPlan,monetizationReport,originalTrack} from "./automation-monetization.js";
 import {commercialReview,commercialReport,recordDeliveryCheck,clipPlan} from "./automation-commercial.js";
 import {foundationReport,reserveFoundation,foundationAction,saveFoundation} from "./automation-foundation.js";
 import {improvementReport,configureImprovement,improvementTick,collectEvidence,saveEvidence} from "./automation-improvement.js";
@@ -50,6 +51,10 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.delete("/session",(req,res)=>{res.setHeader("Set-Cookie",sessionCookie("",0));res.json({ok:true});});
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
  const foundationConfig={durable:hookConfig.durable,storageMetadata,payhipApiKey,youtubeToken,pinterestToken,ollamaModel,compatibleModel,researchEnabled};
+ router.get("/monetization",wrap(s=>monetizationReport(s)));
+ router.get("/monetization/seo/:id/:division",wrap((s,req)=>seoDraft(s,req.params.id,req.params.division)));
+ router.post("/monetization/plans",wrap((s,req)=>addMonetizationPlan(s,req.body)));
+ router.post("/monetization/music",async(req,res)=>{try{if(req.body?.confirmLocal!==true||!await store.transact(s=>!s.paused))return res.status(400).json({error:"Invalid music authorization"});res.attachment("kirw-original.wav").type("audio/wav").send(originalTrack(req.body));}catch{res.status(400).json({error:"Invalid music settings"})}});
  router.get("/commercial",wrap(s=>commercialReport(s)));
  router.get("/commercial/:id/:division",wrap((s,req)=>commercialReview(s,req.params.id,req.params.division)));
  router.post("/commercial/delivery",wrap((s,req)=>recordDeliveryCheck(s,req.body)));
