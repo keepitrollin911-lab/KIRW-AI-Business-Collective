@@ -49,7 +49,11 @@ const profileKey="kirw-quantum-profiles-v1";
 let profiles={};try{const stored=JSON.parse(localStorage.getItem(profileKey)||"{}");for(const id of ["1","2","3"])if(valid(stored?.[id]))profiles[id]=stored[id]}catch{}
 function profileStatus(){const id=$("workspaceSlot").value;$("profileLoad").disabled=!profiles[id];$("profileStatus").textContent=profiles[id]?"Workspace "+id+" saved on this device.":"Workspace "+id+" is empty."}
 $("workspaceSlot").onchange=profileStatus;
-$("profileSave").onclick=()=>{const id=$("workspaceSlot").value;profiles[id]={left:[...prefs.left],right:[...prefs.right],mobile:prefs.mobile};try{localStorage.setItem(profileKey,JSON.stringify(profiles))}catch{}profileStatus()};
+$("profileSave").onclick=()=>{
+ const id=$("workspaceSlot").value,next={...profiles,[id]:{left:[...prefs.left],right:[...prefs.right],mobile:prefs.mobile}};
+ try{localStorage.setItem(profileKey,JSON.stringify(next));profiles=next;profileStatus()}
+ catch{$("profileStatus").textContent="Not saved: browser storage unavailable. Previous saved layouts unchanged."}
+};
 $("profileLoad").onclick=()=>{const p=profiles[$("workspaceSlot").value];if(!valid(p))return;prefs={left:[...p.left],right:[...p.right],mobile:p.mobile};arrange();rows();profileStatus()};
 profileStatus();
 // Move, rather than clone, the live panel into a native dialog. Restore on every close path.

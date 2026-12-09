@@ -21,3 +21,6 @@ Adds an interactive searchable motherboard explorer backed by existing division 
 
 ## Quantum V2.1 release candidate
 Three saved local layout slots, a graphical planning-only sequence with fixed evidence, quality/rights and owner authorization gates, optional stage ordering and JSON export, and a read-only integration map based on the existing report. Export cannot authorize or dispatch an operation. Integration labels preserve reported states, not verified connections. Adds a decorative animated explorer ring, respecting reduced-motion and performance settings. No backend changes, paid dependencies or credential handling. Tests cover layout restoration, stage deduplication, required gates, export, owner-locked and authorized integration fixtures. No real provider or production execution is tested.
+
+### V2.1 release hardening
+Workspace profile writes now report storage failures and retain the previous saved slot. Expanded isolated Chromium tests cover independent slots, persistence, corrupted storage, quota failure, optional-stage ordering and export flags, changing integration reports and owner-lock transitions, touch input at mobile widths, and absence of unintended network mutations. Physical Android and desktop-browser acceptance and real production execution remain separate release checks.

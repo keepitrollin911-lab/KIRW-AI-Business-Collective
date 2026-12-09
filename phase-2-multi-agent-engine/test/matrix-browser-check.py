@@ -9,18 +9,18 @@ def test():
     with sync_playwright() as p:
         browser=p.chromium.launch(headless=True)
         for width,height in [(360,800),(412,915),(768,1024),(1366,768),(1920,1080)]:
-            page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce")
+            page=browser.new_page(viewport={"width":width,"height":height},reduced_motion="reduce",has_touch=width<=600)
             errors=[]
             writes=[]
             page.on("pageerror",lambda error:errors.append(str(error)))
             def route(r):
                 u=urlparse(r.request.url)
+                if r.request.method not in ("GET","HEAD"): writes.append(r.request.method+" "+u.path)
                 if u.hostname!="127.0.0.1":
                     return r.abort()
                 if u.path=="/api/status":
                     return r.fulfill(json={"ok":True,"agents":6,"externalAiCallsAllowed":False,"dailyAiBudgetUsd":0})
                 if u.path.startswith("/api/automation/"):
-                    if r.request.method!="GET": writes.append(r.request.method+" "+u.path)
                     return r.fulfill(status=401,json={"error":"test owner locked"})
                 return r.continue_()
             page.route("**/*",route)
@@ -45,6 +45,16 @@ def test():
                 assert page.locator("#profileLoad").is_enabled()
                 page.locator("#workspaceSlot").select_option("2")
                 assert page.locator("#profileLoad").is_disabled()
+                page.locator("#workspaceReset").click()
+                page.locator("#mobileCommandFirst").uncheck()
+                page.locator("#profileSave").click()
+                page.locator("#workspaceSlot").select_option("3")
+                assert page.locator("#profileLoad").is_disabled()
+                page.locator("#workspaceRows").get_by_role("button",name="Move ▥ REVENUE SIGNALS left",exact=True).click()
+                page.locator("#profileSave").click()
+                page.locator("#workspaceSlot").select_option("1")
+                page.locator("#profileLoad").click()
+                assert page.locator("#mobileCommandFirst").is_checked()
                 page.locator("#workspaceClose").click()
                 page.locator("#revenue .expand-instrument").click()
                 assert page.locator("#windowDialog #revenue").is_visible()
@@ -66,24 +76,87 @@ def test():
                 page.locator("#workspaceSlot").select_option("1")
                 page.locator("#profileLoad").click()
                 assert page.locator("#quantumLeft #revenue").count()==1
+                assert page.locator("#mobileCommandFirst").is_checked()
+                page.locator("#workspaceSlot").select_option("2")
+                page.locator("#profileLoad").click()
+                assert page.locator("#quantumRight #revenue").count()==1
+                assert not page.locator("#mobileCommandFirst").is_checked()
+                page.locator("#workspaceSlot").select_option("3")
+                page.locator("#profileLoad").click()
+                assert page.locator("#quantumLeft #revenue").count()==1
+                assert not page.locator("#mobileCommandFirst").is_checked()
+                page.locator("#workspaceReset").click()
+                # Fail only the profile write, keeping the previous slot intact.
+                page.evaluate("""() => {
+                    window.originalProfileSetItem=Storage.prototype.setItem;
+                    Storage.prototype.setItem=function(k,v){
+                        if(k==='kirw-quantum-profiles-v1')throw new DOMException('fixture quota','QuotaExceededError');
+                        return window.originalProfileSetItem.call(this,k,v);
+                    };
+                }""")
+                page.locator("#profileSave").click()
+                assert "Not saved" in page.locator("#profileStatus").inner_text()
+                page.locator("#profileLoad").click()
+                assert page.locator("#quantumLeft #revenue").count()==1
+                assert not page.locator("#mobileCommandFirst").is_checked()
+                page.evaluate("() => {Storage.prototype.setItem=window.originalProfileSetItem; delete window.originalProfileSetItem;}")
                 page.locator("#workspaceReset").click()
                 page.locator("#workspaceClose").click()
-                page.locator("#flowOpen").click()
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
+                page.locator("#workspaceOpen").click()
+                page.locator("#workspaceSlot").select_option("3")
+                page.locator("#profileLoad").click()
+                assert page.locator("#quantumLeft #revenue").count()==1
+                assert not page.locator("#mobileCommandFirst").is_checked()
+                # Corrupt saved data must not crash or load an invalid layout.
+                page.evaluate("localStorage.setItem('kirw-quantum-profiles-v1','{invalid')")
+                page.locator("#workspaceReset").click()
+                page.locator("#workspaceClose").click()
+                page.reload(wait_until="domcontentloaded")
+                page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
+                page.locator("#workspaceOpen").click()
+                for slot in ("1","2","3"):
+                    page.locator("#workspaceSlot").select_option(slot)
+                    assert page.locator("#profileLoad").is_disabled()
+                page.locator("#profileSave").click()
+                assert page.locator("#profileLoad").is_enabled()
+                page.locator("#workspaceClose").click()
+                print(f"PASS {width}x{height}: three independent slots, reload, storage failure and corrupt-storage recovery")
+                if width<=600:
+                    page.locator("#flowOpen").tap()
+                else:
+                    page.locator("#flowOpen").click()
                 assert page.locator("#flowDivision option").count()==15
                 assert page.locator("#flowSteps li").count()==3
                 page.locator("#flowStage").select_option("SEO preparation")
                 page.locator("#flowAdd").click()
                 page.locator("#flowAdd").click()
                 assert page.locator("#flowSteps li").count()==4
+                page.locator("#flowStage").select_option("Promotion plan")
+                page.locator("#flowAdd").click()
+                page.locator("#flowSteps li").nth(2).get_by_role("button",name="Earlier").click()
+                assert page.locator("#flowSteps li strong").all_text_contents()==["Market evidence review","Promotion plan","SEO preparation","Quality and rights review","Owner authorization check"]
+                page.locator("#flowSteps li").nth(1).get_by_role("button",name="Later").click()
+                assert page.locator("#flowSteps li strong").all_text_contents()==["Market evidence review","SEO preparation","Promotion plan","Quality and rights review","Owner authorization check"]
+                assert page.locator("#flowSteps").get_by_role("button",name="Remove").count()==2
+                page.locator("#flowSteps li").nth(2).get_by_role("button",name="Remove").click()
+                assert page.locator("#flowSteps li").count()==4
                 with page.expect_download() as download:
                     page.locator("#flowExport").click()
                 with open(download.value.path()) as exported:
                     plan=json.load(exported)
+                assert plan["kind"]=="planning_only"
                 assert plan["executionAuthorized"] is False
+                assert plan["externalActions"] is False
                 assert plan["stages"]==["Market evidence review","SEO preparation","Quality and rights review","Owner authorization check"]
                 page.locator("#flowSteps").get_by_role("button",name="Remove").click()
                 assert page.locator("#flowSteps li").count()==3
+                page.locator("#flowReset").click()
+                assert page.locator("#flowSteps li strong").all_text_contents()==["Market evidence review","Quality and rights review","Owner authorization check"]
+                assert page.locator("#flowSteps button").count()==0
                 page.locator("#flowClose").click()
+                print(f"PASS {width}x{height}: planner ordering, fixed gates and non-executable export")
                 page.locator("#integrationsOpen").click()
                 assert "Owner access required" in page.locator("#integrationMap").inner_text()
                 page.locator("#integrationsClose").click()
@@ -131,13 +204,15 @@ def test():
             page.close()
         # Authenticated fixture tests exact outgoing requests, not real execution.
         page=browser.new_page(viewport={"width":412,"height":915},reduced_motion="reduce")
-        state={"paused":True,"writes":[],"improvement":False}
+        state={"paused":True,"writes":[],"improvement":False,"owner_locked":False,"integration_state":"configured_unverified","all_mutations":[]}
         def owner_route(r):
             u=urlparse(r.request.url)
+            if r.request.method not in ("GET","HEAD"): state["all_mutations"].append((r.request.method,u.path))
             if u.hostname!="127.0.0.1": return r.abort()
             if u.path=="/api/status": return r.fulfill(json={"ok":True,"agents":6,"externalAiCallsAllowed":False,"dailyAiBudgetUsd":0})
             if u.path=="/api/automation/status":
-                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[{"id":"test-specialist","name":"Fixture Specialist","divisionIds":["digital"],"dependsOn":["fixture-upstream"]},{"id":"fixture-upstream","name":"Upstream Fixture","divisionIds":["digital"],"dependsOn":[]}]+[{"id":f"extra-{i}","name":f"Fixture role {i}","divisionIds":["digital"],"dependsOn":[]} for i in range(22)]},"runs":[{"id":"fixture-run"}],"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[{"name":"Fixture provider","state":"configured_unverified"}]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"improvement":{"enabled":state["improvement"],"spendingEnabled":False,"externalPublishing":False},"profit":{"targetDailyCents":10000,"groups":[]},"revenue":{"currencies":[{"currency":"USD","resolvedSubtotalMinor":1500,"paidOrders":2,"unresolvedOrders":0},{"currency":"EUR","resolvedSubtotalMinor":700,"paidOrders":1,"unresolvedOrders":0}],"dailyPurchaseCohorts":[{"currency":"USD","date":"2026-12-01","resolvedSubtotalMinor":500,"reportedGrossMinor":600,"reportedFullRefundMinor":100},{"currency":"USD","date":"2026-12-02","resolvedSubtotalMinor":1000,"reportedGrossMinor":1000,"reportedFullRefundMinor":0},{"currency":"EUR","date":"2026-12-02","resolvedSubtotalMinor":700,"reportedGrossMinor":700,"reportedFullRefundMinor":0}]}})
+                if state["owner_locked"]: return r.fulfill(status=401,json={"error":"fixture owner locked"})
+                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[{"id":"test-specialist","name":"Fixture Specialist","divisionIds":["digital"],"dependsOn":["fixture-upstream"]},{"id":"fixture-upstream","name":"Upstream Fixture","divisionIds":["digital"],"dependsOn":[]}]+[{"id":f"extra-{i}","name":f"Fixture role {i}","divisionIds":["digital"],"dependsOn":[]} for i in range(22)]},"runs":[{"id":"fixture-run"}],"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[{"name":"Fixture provider","state":state["integration_state"]}]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"improvement":{"enabled":state["improvement"],"spendingEnabled":False,"externalPublishing":False},"profit":{"targetDailyCents":10000,"groups":[]},"revenue":{"currencies":[{"currency":"USD","resolvedSubtotalMinor":1500,"paidOrders":2,"unresolvedOrders":0},{"currency":"EUR","resolvedSubtotalMinor":700,"paidOrders":1,"unresolvedOrders":0}],"dailyPurchaseCohorts":[{"currency":"USD","date":"2026-12-01","resolvedSubtotalMinor":500,"reportedGrossMinor":600,"reportedFullRefundMinor":100},{"currency":"USD","date":"2026-12-02","resolvedSubtotalMinor":1000,"reportedGrossMinor":1000,"reportedFullRefundMinor":0},{"currency":"EUR","date":"2026-12-02","resolvedSubtotalMinor":700,"reportedGrossMinor":700,"reportedFullRefundMinor":0}]}})
             if u.path=="/api/automation/runs/fixture-run":
                 return r.fulfill(json={"at":1760000000000,"outputs":[{"id":"digital","specialists":[{"id":"test-specialist","state":"draft_ready","detail":"Isolated fixture result"}]}]})
             if u.path=="/api/automation/improvement/configure":
@@ -175,8 +250,25 @@ def test():
             page.locator("#integrationsOpen").click()
             assert "Fixture provider" in page.locator("#integrationMap").inner_text()
             assert "unverified" in page.locator("#integrationMap").inner_text().lower()
+            # Use the existing refresh handler while the modal is open, simulating
+            # changed server reports and expired owner access without a real provider.
+            state["integration_state"]="not_configured"
+            page.evaluate("document.querySelector('#refresh').click()")
+            page.wait_for_function("document.querySelector(\'#integrationMap\').textContent.toLowerCase().includes(\'not configured\')")
+            state["owner_locked"]=True
+            page.evaluate("document.querySelector('#refresh').click()")
+            page.locator("#integrationMap").get_by_text("Owner access required",exact=True).wait_for()
+            assert "Fixture provider" not in page.locator("#integrationMap").inner_text()
+            assert page.locator("#go").is_disabled()
+            state["owner_locked"]=False
+            state["integration_state"]="configured_unverified"
+            page.evaluate("document.querySelector('#refresh').click()")
+            page.locator("#integrationMap").get_by_text("Fixture provider",exact=True).wait_for()
+            page.wait_for_function("!document.querySelector('#go').disabled")
             page.locator("#integrationsClose").click()
             assert not state["writes"]
+            assert not state["all_mutations"],state["all_mutations"]
+            print("PASS integration refresh, owner lock and read-only network boundary")
             assert page.locator("#signals .processor-portrait").count()==30
             page.locator("#boardMapOpen").click()
             assert page.locator("#mapRoles .map-chip").count()==30
@@ -247,6 +339,7 @@ def test():
         assert page.locator("#signals").get_by_text("No matching roles.").is_visible()
         page.locator("#agentSearch").fill("")
         print("PASS searchable agent cards and read-only retained history")
+        assert not state["all_mutations"],state["all_mutations"]
         page.locator("#go").click()
         assert page.locator("#goDialog").is_visible()
         assert not state["writes"]
@@ -271,7 +364,8 @@ def test():
         page.locator("#missionToggle").click()
         page.wait_for_function("document.querySelector('#missionState').textContent=='Disabled'")
         assert state["writes"][-1]==("/api/automation/improvement/configure",{"enabled":False,"confirmLocal":True})
-        print("PASS unified module search and improvement controls")
+        assert state["all_mutations"]==[("POST","/api/automation/master-go"),("POST","/api/automation/pause"),("POST","/api/automation/improvement/configure"),("POST","/api/automation/improvement/configure")],state["all_mutations"]
+        print("PASS unified module search and improvement controls; only explicitly confirmed fixture writes")
         page.close()
         browser.close()
 if __name__=="__main__": test()
