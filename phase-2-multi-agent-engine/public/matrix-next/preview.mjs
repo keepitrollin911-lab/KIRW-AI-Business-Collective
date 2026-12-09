@@ -69,7 +69,7 @@ function renderRevenueChart(){
  if(!data.length){host.append(element("p","No retained values for this measure."));return}
  const sum=data.reduce((n,x)=>n+x[measure],0),peak=Math.max(1,...data.map(x=>x[measure]));
  host.append(element("small",currency+" · "+labels[measure]+" · unverified retained notifications"),element("strong",money(sum,currency),"revenue-total"),element("small",data.length+" retained purchase dates, not a continuous daily series"));
- const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox","0 0 320 150");svg.setAttribute("role","img");svg.setAttribute("aria-label",labels[measure]+" by retained purchase date in "+currency);svg.setAttribute("class","revenue-plot");
+ const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox","0 0 320 150");svg.setAttribute("role","img");svg.setAttribute("aria-label",labels[measure]+" by retained purchase date in "+currency);svg.setAttribute("class","revenue-plot");svg.dataset.currency=currency;svg.dataset.sum=String(sum);svg.dataset.peak=String(Math.max(...data.map(x=>x[measure])));svg.dataset.dates=String(data.length);
  const add=(tag,attrs,label)=>{const e=document.createElementNS(svgNS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(label!==undefined)e.textContent=label;svg.append(e);return e};
  for(const y of [18,48,78,108,138])add("path",{d:"M8 "+y+" H312",class:"revenue-grid"});
  const slot=304/data.length;data.forEach((x,i)=>{const h=x[measure]/peak*120;const rect=add("rect",{x:8+i*slot+slot*.15,y:138-h,width:slot*.7,height:h,rx:2,class:"revenue-bar"});const t=document.createElementNS(svgNS,"title");t.textContent=x.date+": "+money(x[measure],currency);rect.append(t)});
@@ -94,7 +94,7 @@ function renderAgents(){
  set("agentSummary",v?visible.length+" of "+profiles.length+" configured roles · retained metrics only":"Owner access required.");
  $("signals").replaceChildren(...visible.map(p=>{
  const a=s.workforceCoordination?.metrics?.find(x=>x.id===p.id),b=element("button",undefined,"agent-card");
- b.type="button";b.dataset.identity=String(profiles.indexOf(p)%6);
+ b.type="button";b.dataset.identity=String(profiles.indexOf(p)%6);b.dataset.processorIndex=String(profiles.indexOf(p));
  const status=a?"Recorded metrics":"Configured · no metrics";
  b.append(element("b",p.name,"agent-name"),element("span",status,"agent-status"),element("span",a?count(a.tasks)+" retained tasks · "+count(a.exceptions)+" exceptions":"Execution status unknown","agent-metrics"));
  b.setAttribute("aria-label",p.name+" · "+status+" · open role details");b.onclick=()=>openRole(p.id);return b;

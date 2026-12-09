@@ -86,3 +86,21 @@
 .quantum-console .special-grid .agent-card:hover:not(:disabled){border-color:var(--cyan);box-shadow:0 0 14px #00d9ff33}
 @media(max-width:600px){.quantum-console .matrix-atmosphere{opacity:.10}.quantum-console .rain-column:nth-child(even){display:none}.quantum-console .console-banner button{min-height:44px}.quantum-console .financial-heading button{min-height:48px}.quantum-console .financial-deck{padding:6px}.quantum-console .mobile-dock{box-shadow:0 -4px 20px #00d9ff18}.quantum-console .mobile-dock a,.quantum-console .mobile-dock button{background:linear-gradient(180deg,#102d37,#07141b);border-radius:6px}.quantum-console .circuit-substrate{display:none}}
 @media(prefers-reduced-motion:reduce){.quantum-console .matrix-atmosphere{display:none}.quantum-console .circuit-substrate:after{display:none}}
+
+/* V1.3: dimensional motherboard and individually coded processor portraits. */
+.motherboard-layer{position:absolute;inset:2%;z-index:-2;pointer-events:none;opacity:.65;border:1px solid #00d9ff44;border-radius:14px;background:repeating-linear-gradient(45deg,transparent 0 35px,#00d9ff0b 36px 37px,transparent 38px 56px),radial-gradient(circle at 12% 12%,#00ff8833 0 2px,transparent 3px),radial-gradient(circle at 88% 88%,#00d9ff33 0 2px,transparent 3px);background-size:auto,32px 32px,40px 40px;box-shadow:inset 0 0 30px #00d9ff18}
+.motherboard-layer:after{content:"";position:absolute;inset:8%;border:1px dashed #00ff8833;border-radius:18px;box-shadow:0 0 24px #00d9ff16}
+.quantum-console[data-board-detail=off] .motherboard-layer,.quantum-console[data-board-detail=off] .circuit-substrate,.quantum-console[data-theme=performance] .motherboard-layer,.quantum-console[data-theme=stealth] .motherboard-layer{display:none}
+.quantum-console .wire.flow:not(.off){stroke-width:4;stroke-dasharray:5 38;filter:drop-shadow(0 0 5px var(--wire));animation-duration:3s}
+.quantum-console .agent-card:has(.processor-portrait):before{display:none}
+.processor-portrait{display:block;width:100%;max-width:108px;height:76px;overflow:visible;--chip-color:hsl(var(--chip-hue) 85% 70%);color:var(--chip-color);filter:drop-shadow(0 4px 5px #000a)}
+.chip-shadow{fill:#02090e;stroke:#1d3946;stroke-width:1.5}.chip-case{fill:#102b35;stroke:currentColor;stroke-width:1.5}.chip-pin{fill:none;stroke:currentColor;stroke-width:2;opacity:.75}.chip-die{fill:#06131b;stroke:currentColor;stroke-width:1.5}.chip-cross{stroke:currentColor;stroke-width:1.5;opacity:.8}.chip-bit{fill:#233640;stroke:currentColor;stroke-width:.4}.chip-bit.lit{fill:currentColor}.chip-number{fill:var(--white);font:8px var(--mono)}
+.quantum-console .agent-card:hover .processor-portrait{filter:drop-shadow(0 0 7px var(--chip-color))}
+.financial-instruments{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.finance-dial{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;text-align:center;padding:8px;border:1px solid #00d9ff44;background:radial-gradient(ellipse at center,#142e36,#07141d);border-radius:8px 16px}
+.finance-dial svg{width:100px;height:100px}.dial-track{fill:none;stroke:#243d46;stroke-width:6}.dial-value{fill:none;stroke:#ffda55;stroke-width:6;stroke-linecap:butt}.dial-label{fill:var(--white);font:700 19px var(--mono)}
+.finance-readout{min-width:0;padding:8px;border:1px solid #ffd70033;border-radius:6px 12px;background:#08151c;overflow-wrap:anywhere}.finance-readout small,.finance-readout strong{display:block}.finance-readout strong{color:var(--gold);font:700 15px var(--mono)}
+.instrument-disclaimer,.instrument-empty{grid-column:1/-1}
+.quantum-console:fullscreen{overflow:auto;background:#030a0d}
+.quantum-console .processor-note{font-size:11px;color:var(--steel)}
+@media(max-width:600px){.quantum-console .motherboard-layer{display:none}.processor-portrait{max-width:96px;height:64px}.quantum-console .special-grid .agent-card{min-height:150px}.quantum-console .console-banner button{flex:1 1 90px}.finance-readout strong{font-size:14px}}
