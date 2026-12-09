@@ -24,6 +24,8 @@ def test():
             page.route("**/*",route)
             page.goto("http://127.0.0.1:8765/matrix-next/",wait_until="domcontentloaded")
             page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
+            assert page.locator("#missionToggle").is_disabled()
+            assert page.locator("#moduleCards a").count()==18
             assert page.locator("#go").is_disabled()
             assert page.locator("#stop").is_disabled()
             assert page.locator("#networkOpen").is_disabled()
@@ -58,15 +60,23 @@ def test():
             page.close()
         # Authenticated fixture tests exact outgoing requests, not real execution.
         page=browser.new_page(viewport={"width":412,"height":915},reduced_motion="reduce")
-        state={"paused":True,"writes":[]}
+        state={"paused":True,"writes":[],"improvement":False}
         def owner_route(r):
             u=urlparse(r.request.url)
             if u.hostname!="127.0.0.1": return r.abort()
             if u.path=="/api/status": return r.fulfill(json={"ok":True,"agents":6,"externalAiCallsAllowed":False,"dailyAiBudgetUsd":0})
             if u.path=="/api/automation/status":
-                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[{"id":"test-specialist","name":"Fixture Specialist","divisionIds":["digital"],"dependsOn":["fixture-upstream"]},{"id":"fixture-upstream","name":"Upstream Fixture","divisionIds":["digital"],"dependsOn":[]}]},"runs":[{"id":"fixture-run"}],"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"revenue":{"currencies":[{"currency":"USD","resolvedSubtotalMinor":1500,"paidOrders":2,"unresolvedOrders":0},{"currency":"EUR","resolvedSubtotalMinor":700,"paidOrders":1,"unresolvedOrders":0}],"dailyPurchaseCohorts":[{"currency":"USD","date":"2026-12-01","resolvedSubtotalMinor":500,"reportedGrossMinor":600,"reportedFullRefundMinor":100},{"currency":"USD","date":"2026-12-02","resolvedSubtotalMinor":1000,"reportedGrossMinor":1000,"reportedFullRefundMinor":0},{"currency":"EUR","date":"2026-12-02","resolvedSubtotalMinor":700,"reportedGrossMinor":700,"reportedFullRefundMinor":0}]}})
+                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[{"id":"test-specialist","name":"Fixture Specialist","divisionIds":["digital"],"dependsOn":["fixture-upstream"]},{"id":"fixture-upstream","name":"Upstream Fixture","divisionIds":["digital"],"dependsOn":[]}]},"runs":[{"id":"fixture-run"}],"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"improvement":{"enabled":state["improvement"],"spendingEnabled":False,"externalPublishing":False},"profit":{"targetDailyCents":10000,"groups":[]},"revenue":{"currencies":[{"currency":"USD","resolvedSubtotalMinor":1500,"paidOrders":2,"unresolvedOrders":0},{"currency":"EUR","resolvedSubtotalMinor":700,"paidOrders":1,"unresolvedOrders":0}],"dailyPurchaseCohorts":[{"currency":"USD","date":"2026-12-01","resolvedSubtotalMinor":500,"reportedGrossMinor":600,"reportedFullRefundMinor":100},{"currency":"USD","date":"2026-12-02","resolvedSubtotalMinor":1000,"reportedGrossMinor":1000,"reportedFullRefundMinor":0},{"currency":"EUR","date":"2026-12-02","resolvedSubtotalMinor":700,"reportedGrossMinor":700,"reportedFullRefundMinor":0}]}})
             if u.path=="/api/automation/runs/fixture-run":
                 return r.fulfill(json={"at":1760000000000,"outputs":[{"id":"digital","specialists":[{"id":"test-specialist","state":"draft_ready","detail":"Isolated fixture result"}]}]})
+            if u.path=="/api/automation/improvement/configure":
+                assert r.request.method=="POST"
+                assert r.request.headers.get("x-kirw-session")=="1"
+                body=r.request.post_data_json
+                assert body["confirmLocal"] is True
+                state["improvement"]=body["enabled"]
+                state["writes"].append((u.path,body))
+                return r.fulfill(json={"enabled":state["improvement"]})
             if u.path in ["/api/automation/master-go","/api/automation/pause"]:
                 assert r.request.method=="POST"
                 assert r.request.headers.get("x-kirw-session")=="1"
@@ -142,6 +152,18 @@ def test():
         page.wait_for_function("document.querySelector('#executionState').textContent.startsWith('Paused')")
         assert state["writes"][1]==("/api/automation/pause",{"paused":True})
         print("PASS owner fixture: confirmed Master GO, session header, emergency pause")
+        page.locator("#moduleSearch").fill("factory")
+        assert page.locator("#moduleCards a").count()==1
+        assert page.locator("#moduleCards a").first.get_attribute("href")=="/factory/"
+        page.locator("#moduleSearch").fill("")
+        assert page.locator("#moduleCards a").count()==18
+        page.locator("#missionToggle").click()
+        page.wait_for_function("document.querySelector('#missionState').textContent.startsWith('Paused')")
+        assert state["writes"][-1]==("/api/automation/improvement/configure",{"enabled":True,"confirmLocal":True})
+        page.locator("#missionToggle").click()
+        page.wait_for_function("document.querySelector('#missionState').textContent=='Disabled'")
+        assert state["writes"][-1]==("/api/automation/improvement/configure",{"enabled":False,"confirmLocal":True})
+        print("PASS unified module search and improvement controls")
         page.close()
         browser.close()
 if __name__=="__main__": test()
