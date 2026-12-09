@@ -23,7 +23,7 @@ def test():
                 return r.continue_()
             page.route("**/*",route)
             page.goto("http://127.0.0.1:8765/matrix-next/",wait_until="domcontentloaded")
-            page.locator("#connection").get_by_text("Owner authorization rejected.",exact=True).wait_for() if False else page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
+            page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
             assert page.locator("#go").is_disabled()
             assert page.locator("#stop").is_disabled()
             assert page.locator(".node").count()==15
@@ -50,5 +50,40 @@ def test():
             assert not errors,errors
             print(f"PASS {width}x{height}: no overflow, locked controls, themes, reduced motion, search, division dialog")
             page.close()
+        # Authenticated fixture tests exact outgoing requests, not real execution.
+        page=browser.new_page(viewport={"width":412,"height":915},reduced_motion="reduce")
+        state={"paused":True,"writes":[]}
+        def owner_route(r):
+            u=urlparse(r.request.url)
+            if u.hostname!="127.0.0.1": return r.abort()
+            if u.path=="/api/status": return r.fulfill(json={"ok":True,"agents":6,"externalAiCallsAllowed":False,"dailyAiBudgetUsd":0})
+            if u.path=="/api/automation/status":
+                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[]},"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"revenue":{"currencies":[]}})
+            if u.path in ["/api/automation/master-go","/api/automation/pause"]:
+                assert r.request.method=="POST"
+                assert r.request.headers.get("x-kirw-session")=="1"
+                body=r.request.post_data_json
+                state["writes"].append((u.path,body))
+                state["paused"]=u.path.endswith("/pause")
+                return r.fulfill(json={"ok":True})
+            return r.continue_()
+        page.route("**/*",owner_route)
+        page.on("dialog",lambda d:d.accept())
+        page.goto("http://127.0.0.1:8765/matrix-next/",wait_until="domcontentloaded")
+        page.wait_for_function("!document.querySelector('#go').disabled")
+        page.locator("#go").click()
+        assert page.locator("#goDialog").is_visible()
+        assert not state["writes"]
+        page.locator("#confirmGo").check()
+        page.locator("#goForm button[type=submit]").click()
+        page.wait_for_function("!document.querySelector('#stop').disabled")
+        assert state["writes"][0][0].endswith("/master-go")
+        assert state["writes"][0][1]["confirmLocal"] is True
+        assert state["writes"][0][1]["enableImprovement"] is True
+        page.locator("#stop").click()
+        page.wait_for_function("document.querySelector('#executionState').textContent.startsWith('Paused')")
+        assert state["writes"][1]==("/api/automation/pause",{"paused":True})
+        print("PASS owner fixture: confirmed Master GO, session header, emergency pause")
+        page.close()
         browser.close()
 if __name__=="__main__": test()
