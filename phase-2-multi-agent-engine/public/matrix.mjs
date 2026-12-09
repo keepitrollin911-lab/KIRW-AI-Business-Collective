@@ -1,6 +1,6 @@
 import {nodes,count,percent,flag,human,time,money,ownerView} from "./matrix-view.mjs";
 const $=id=>document.getElementById(id),svgNS="http://www.w3.org/2000/svg";
-let token="",snapshot=null,publicStatus=null,selected=null,epoch=0,busy=false,acting=false;
+let token="",session=false,snapshot=null,publicStatus=null,selected=null,epoch=0,busy=false,acting=false;
 const set=(id,v)=>{$(id).textContent=v??"—"};
 const notice=v=>set("notice",v);
 function clearDetails(){selected=null;for(const id of ["detailDialog","goDialog"]){if($(id).open)$(id).close();} $("detailBody").replaceChildren();$("topic").value="";$("confirmGo").checked=false;notice("");}
@@ -18,14 +18,14 @@ for(const n of nodes){
  const state=element("span","Locked","node-state");btn.append(element("span",n.icon,"node-icon"),element("b",n.label),state);btn.addEventListener("click",()=>openDivision(n.id));$("network").append(btn);nodeMap.set(n.id,{btn,state});
 }
 async function request(path,{method="GET",body,auth=false}={}){
- const headers={Accept:"application/json"};if(auth){if(!token)throw Error("Owner access required.");headers.Authorization="Bearer "+token;}if(body!==undefined)headers["Content-Type"]="application/json";
+ const headers={Accept:"application/json"};if(auth){headers["X-KIRW-Session"]="1";if(token)headers.Authorization="Bearer "+token;}if(body!==undefined)headers["Content-Type"]="application/json";
  const res=await fetch(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:"no-store",credentials:"same-origin",signal:AbortSignal.timeout(12000)});
  if(!res.ok){const e=Error(res.status===401?"Owner authorization rejected.":res.status===503?"Service or owner configuration unavailable.":"Request failed ("+res.status+").");e.status=res.status;throw e}
  return res.json();
 }
 const api=(path,options={})=>request("/api/automation"+path,{...options,auth:true});
 function render(){
- $("connect").textContent=token?"Disconnect":"Owner access";$("connect").disabled=acting;
+ $("connect").textContent=(token||session)?"Disconnect":"Owner access";$("connect").disabled=acting;
  const s=snapshot,v=ownerView(s),pub=publicStatus,m=s?.integrationCommand?.master;
  set("roles",count(v?.roles));set("specialists",count(v?.specialists));set("coreAgents",count(v?.core??pub?.agents));set("divisions",count(v?.divisions));set("budget",money(s?.dailyAiBudgetCents??(pub?.dailyAiBudgetUsd===0?0:undefined)));set("mode",pub?.externalAiCallsAllowed===false?"Local only":"Unknown");
  rows("systemRows",[["Server",pub?.ok===true?"Online":"Unknown",pub?.ok===true?"":"warn"],["Owner access",v?"Verified":"Locked",v?"":"warn"],["Master automation",v?(v.paused?"Paused":"Resumed"):"Unknown",v?.paused?"warn":""],["Scheduler",human(v?.scheduler)],["Persistence",v?(v.durable?"PostgreSQL":"Memory only"):"Unknown",v&&!v.durable?"warn":""],["Configured provider",pub?.providerConnected===true?"Configured":pub?.providerConnected===false?"Not configured":"Unknown"]]);
@@ -47,8 +47,8 @@ function render(){
 async function refresh(){
  if(busy||acting)return;busy=true;const generation=epoch;render();
  try{publicStatus=await request("/api/status");}catch{publicStatus=null;}
- try{if(token){const result=await api("/status");if(generation===epoch){if(!ownerView(result))throw Error("Unexpected automation response.");snapshot=result;set("connection","Owner connected");if(result.persistence==="memory-only")set("connection","Owner connected · WARNING: records are temporary; download a backup.");set("lastChecked","Checked "+new Date().toLocaleTimeString());}}else{snapshot=null;set("connection","Connect with owner token for live controls.");set("lastChecked","Public status only.");}}
- catch(e){if(generation===epoch){snapshot=null;clearDetails();if(e.status===401)token="";set("connection",e.message);set("lastChecked","Owner data unavailable; controls locked.");}}
+ try{{const result=await api("/status");if(generation===epoch){if(!ownerView(result))throw Error("Unexpected automation response.");session=true;snapshot=result;set("connection","Owner connected");if(result.persistence==="memory-only")set("connection","Owner connected · WARNING: records are temporary; download a backup.");set("lastChecked","Checked "+new Date().toLocaleTimeString());}}}
+ catch(e){if(generation===epoch){snapshot=null;clearDetails();if(e.status===401){token="";session=false;}set("connection",e.message);set("lastChecked","Owner data unavailable; controls locked.");}}
  finally{busy=false;render();if(generation!==epoch)refresh();else if(selected&&$("detailDialog").open)openDivision(selected);}
 }
 function openDivision(id){
@@ -59,10 +59,10 @@ function openDivision(id){
 }
 function openRole(id){selected=null;$("divisionToggle").hidden=$("divisionRun").hidden=true;const a=snapshot?.workforceCoordination?.metrics?.find(x=>x.id===id);set("detailTitle",a?.name||human(id));$("detailBody").replaceChildren();if(a){detail("Retained tasks",count(a.tasks));detail("Drafts / passed checks",count(a.drafts)+" / "+count(a.checks));detail("Exceptions",count(a.exceptions))}dialog("detailDialog")}
 async function act(fn,success){
- if(acting||busy||!snapshot||!token){notice("Refresh in progress or owner access required; no action sent.");return;}acting=true;render();try{await fn();notice(success);}catch(e){notice(e.message+" Refresh before retrying if execution is uncertain.");}finally{acting=false;await refresh();if(selected&&$("detailDialog").open)openDivision(selected);}
+ if(acting||busy||!snapshot||(!token&&!session)){notice("Refresh in progress or owner access required; no action sent.");return;}acting=true;render();try{await fn();notice(success);}catch(e){notice(e.message+" Refresh before retrying if execution is uncertain.");}finally{acting=false;await refresh();if(selected&&$("detailDialog").open)openDivision(selected);}
 }
-$("refresh").onclick=()=>refresh();$("connect").onclick=()=>{if(token){epoch++;token="";snapshot=null;clearDetails();$("connect").textContent="Owner access";render();refresh();}else dialog("authDialog")};
-$("authForm").onsubmit=e=>{e.preventDefault();token=$("ownerToken").value.trim();$("ownerToken").value="";epoch++;snapshot=null;$("connect").textContent="Disconnect";$("authDialog").close();render();refresh();};
+$("refresh").onclick=()=>refresh();$("connect").onclick=async()=>{if(token||session){try{await api("/session",{method:"DELETE"});epoch++;token="";session=false;snapshot=null;clearDetails();render();refresh();}catch(e){notice(e.message)}}else dialog("authDialog")};
+$("authForm").onsubmit=async e=>{e.preventDefault();token=$("ownerToken").value.trim();$("ownerToken").value="";try{await api("/session",{method:"POST"});session=true;token="";epoch++;snapshot=null;$("authDialog").close();render();refresh();}catch(e){token="";notice(e.message);$("authDialog").close();render();}};
 for(const b of document.querySelectorAll("[data-close]"))b.onclick=()=>$(b.dataset.close).close();
 $("showRoster").onclick=()=>{selected=null;$("divisionToggle").hidden=$("divisionRun").hidden=true;set("detailTitle","Configured workforce");$("detailBody").replaceChildren();for(const a of ["Research","Product","Creative","Growth","Sales","Quality"])detail(a+" Agent","Original sequential agent profile");for(const a of snapshot?.workforce?.specialists||[]){const m=snapshot?.workforceCoordination?.metrics?.find(x=>x.id===a.id);detail(a.name,count(a.divisionIds?.length)+" eligible divisions · "+count(m?.tasks)+" retained tasks");}dialog("detailDialog")};
 $("divisionToggle").onclick=()=>{const id=selected,d=snapshot?.integrationCommand?.divisions?.find(x=>x.id===id);if(d&&confirm((d.enabled?"Disable ":"Enable ")+d.name+"?"))act(()=>api("/divisions/"+encodeURIComponent(id),{method:"PATCH",body:{enabled:!d.enabled}}),"Division updated.");};
