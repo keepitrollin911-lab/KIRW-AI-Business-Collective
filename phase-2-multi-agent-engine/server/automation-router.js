@@ -1,3 +1,4 @@
+import {commercialReview,commercialReport,recordDeliveryCheck,clipPlan} from "./automation-commercial.js";
 import {foundationReport,reserveFoundation,foundationAction,saveFoundation} from "./automation-foundation.js";
 import {improvementReport,configureImprovement,improvementTick,collectEvidence,saveEvidence} from "./automation-improvement.js";
 import {profitReport,proposeReinvestment,reviewReinvestment} from "./automation-profit.js";
@@ -49,6 +50,10 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.delete("/session",(req,res)=>{res.setHeader("Set-Cookie",sessionCookie("",0));res.json({ok:true});});
  const wrap=fn=>async(req,res)=>{try{const value=await store.transact(s=>fn(s,req));res.json(value);}catch(e){const message=String(e?.message||"");const known=/^(Invalid |Topic must|Maximum |Matching |Schedule not found|Master pause|Valid request key|Request key already)/.test(message);res.status(known?400:503).json({error:known?message:"Automation storage or execution unavailable."});}};
  const foundationConfig={durable:hookConfig.durable,storageMetadata,payhipApiKey,youtubeToken,pinterestToken,ollamaModel,compatibleModel,researchEnabled};
+ router.get("/commercial",wrap(s=>commercialReport(s)));
+ router.get("/commercial/:id/:division",wrap((s,req)=>commercialReview(s,req.params.id,req.params.division)));
+ router.post("/commercial/delivery",wrap((s,req)=>recordDeliveryCheck(s,req.body)));
+ router.post("/commercial/clips",wrap((s,req)=>{if(s.paused||req.body?.confirmRights!==true)throw Error("Invalid clip authorization");return clipPlan(req.body)}));
  router.get("/foundation",wrap(s=>foundationReport(s,foundationConfig)));
  router.post("/foundation/:kind",async(req,res)=>{try{const kind=req.params.kind,topic=req.body?.topic||"";if(req.body?.confirmReadOnly!==true||typeof topic!=="string"||topic.length>100||(["research","intelligence"].includes(kind)&&!topic.trim()))return res.status(400).json({error:"Invalid read-only confirmation or topic"});await store.transact(s=>reserveFoundation(s,kind,foundationConfig));const result=await foundationAction(kind,topic,foundationConfig);res.json(await store.transact(s=>saveFoundation(s,kind,result)));}catch{return res.status(400).json({error:"Foundation action unavailable or rate limited"})}});
  router.get("/social",wrap(s=>socialReport(s)));
