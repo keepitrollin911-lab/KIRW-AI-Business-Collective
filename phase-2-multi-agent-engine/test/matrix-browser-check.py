@@ -58,7 +58,9 @@ def test():
             if u.hostname!="127.0.0.1": return r.abort()
             if u.path=="/api/status": return r.fulfill(json={"ok":True,"agents":6,"externalAiCallsAllowed":False,"dailyAiBudgetUsd":0})
             if u.path=="/api/automation/status":
-                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[]},"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"revenue":{"currencies":[]}})
+                return r.fulfill(json={"workforce":{"totalRoles":30,"specialistCount":24,"legacyAgentCount":6,"specialists":[{"id":"test-specialist","name":"Fixture Specialist","divisionIds":["digital"],"dependsOn":[]}]},"runs":[{"id":"fixture-run"}],"integrationCommand":{"master":{"enabledCount":1,"canRunLocal":True,"spendingEnabled":False},"divisions":[{"id":"digital","name":"Digital products","enabled":True,"channels":[]}],"integrations":[]},"taskScheduler":{"durable":True,"queued":{},"state":"enabled"},"paused":state["paused"],"externalActionsEnabled":False,"dailyAiBudgetCents":0,"revenue":{"currencies":[]}})
+            if u.path=="/api/automation/runs/fixture-run":
+                return r.fulfill(json={"at":1760000000000,"outputs":[{"id":"digital","specialists":[{"id":"test-specialist","state":"draft_ready","detail":"Isolated fixture result"}]}]})
             if u.path in ["/api/automation/master-go","/api/automation/pause"]:
                 assert r.request.method=="POST"
                 assert r.request.headers.get("x-kirw-session")=="1"
@@ -71,6 +73,16 @@ def test():
         page.on("dialog",lambda d:d.accept())
         page.goto("http://127.0.0.1:8765/matrix-next/",wait_until="domcontentloaded")
         page.wait_for_function("!document.querySelector('#go').disabled")
+        page.locator("#agentSearch").fill("Fixture Specialist")
+        assert page.locator("#signals button").count()==1
+        page.locator("#signals button").click()
+        page.get_by_role("button",name="Load recent recorded results").click()
+        page.get_by_text("Isolated fixture result",exact=True).wait_for()
+        page.locator("#detailDialog [data-close]").click()
+        page.locator("#agentSearch").fill("no matching fixture")
+        assert page.locator("#signals").get_by_text("No matching roles.").is_visible()
+        page.locator("#agentSearch").fill("")
+        print("PASS searchable agent cards and read-only retained history")
         page.locator("#go").click()
         assert page.locator("#goDialog").is_visible()
         assert not state["writes"]
