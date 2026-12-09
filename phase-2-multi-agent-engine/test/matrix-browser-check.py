@@ -34,6 +34,18 @@ def test():
                 assert page.locator("#matrixRain").is_hidden()
                 assert page.locator(".circuit-substrate").count()==1
                 assert page.locator(".motherboard-layer").count()==1
+                page.locator("#boardMapOpen").click()
+                assert page.locator("#mapDivisions .map-chip").count()==15
+                assert page.locator("#mapRoles .map-chip").count()==0
+                page.locator("#boardMapClose").click()
+                page.locator("#workspaceOpen").click()
+                page.locator("#workspaceRows").get_by_role("button",name="Move ▥ REVENUE SIGNALS left",exact=True).click()
+                assert page.locator("#quantumLeft #revenue").count()==1
+                page.locator("#workspaceClose").click()
+                page.locator("#revenue .expand-instrument").click()
+                assert page.locator("#windowDialog #revenue").is_visible()
+                page.locator("#windowClose").click()
+                page.wait_for_function("!!document.querySelector('#quantumLeft #revenue')")
                 page.locator("#boardStyle").click()
                 assert page.locator("#boardStyle").get_attribute("aria-pressed")=="false"
                 assert page.locator(".motherboard-layer").is_hidden()
@@ -44,6 +56,11 @@ def test():
                 page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
                 assert page.locator("#atmosphereToggle").get_attribute("aria-pressed")=="false"
                 assert page.locator("#boardStyle").get_attribute("aria-pressed")=="false"
+                assert page.locator("#quantumLeft #revenue").count()==1
+                page.locator("#workspaceOpen").click()
+                page.locator("#workspaceReset").click()
+                page.locator("#workspaceClose").click()
+                assert page.locator("#quantumRight #revenue").count()==1
                 assert page.locator(".console-key span").count()==3
                 assert page.locator(".core-instrument").evaluate("(el)=>getComputedStyle(el).animationName")=="none"
                 if width<=600:
@@ -129,6 +146,16 @@ def test():
         print("PASS declared dependency network, navigation and reactor readiness")
         if PREVIEW=="/matrix-quantum/":
             assert page.locator("#signals .processor-portrait").count()==30
+            page.locator("#boardMapOpen").click()
+            assert page.locator("#mapRoles .map-chip").count()==30
+            page.locator("#boardMapSearch").fill("Fixture Specialist")
+            assert page.locator("#mapRoles .map-chip").count()==1
+            page.locator("#mapRoles .map-chip").click()
+            assert page.locator("#detailDialog").is_visible()
+            assert page.locator("#detailTitle").inner_text()=="Fixture Specialist"
+            page.locator("#detailBody").get_by_text("test-specialist",exact=True).wait_for()
+            page.locator("#detailDialog [data-close]").click()
+            assert not state["writes"]
             assert len(set(page.locator("#signals .processor-portrait").evaluate_all("(els)=>els.map(e=>e.getAttribute('data-design'))")))==30
             if page.locator("#fullscreenToggle").is_enabled():
                 page.locator("#fullscreenToggle").click()
