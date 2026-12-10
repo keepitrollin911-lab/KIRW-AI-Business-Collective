@@ -24,6 +24,24 @@ with sync_playwright() as p:
         page.locator('#graphicsStart').click()
         page.wait_for_function("document.querySelector('#graphicsStatus').textContent.includes('3D active')",timeout=30000)
         assert page.locator('#graphicsViewport canvas').count()==1
+        page.locator('#graphicsFocus').click()
+        assert page.locator('#graphicsFocus').get_attribute('aria-pressed')=='true'
+        page.locator('#graphicsFocus').click()
+        assert page.locator('#graphicsFocus').get_attribute('aria-pressed')=='false'
+        assert page.locator('#graphicsInspect option').count()>1
+        page.locator('#graphicsInspect').select_option(index=1)
+        page.locator('#graphicsInspectOpen').click()
+        assert page.locator('#detailDialog').is_visible()
+        assert page.locator('#divisionRun').is_hidden()
+        page.locator('#detailDialog [data-close="detailDialog"]').click()
+        canvas=page.locator('#graphicsViewport canvas')
+        canvas.scroll_into_view_if_needed()
+        bounds=canvas.bounding_box()
+        page.mouse.move(bounds['x']+bounds['width']*.3,bounds['y']+bounds['height']*.5)
+        page.mouse.down()
+        page.mouse.move(bounds['x']+bounds['width']*.6,bounds['y']+bounds['height']*.5,steps=6)
+        page.mouse.up()
+        assert page.locator('#graphicsRotate').input_value()!='0'
         page.locator('#graphicsRotate').fill('45')
         page.locator('#graphicsReset').click()
         assert page.locator('#graphicsRotate').input_value()=='0'
