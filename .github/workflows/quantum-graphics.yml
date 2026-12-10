@@ -11,7 +11,7 @@ permissions:
   contents: read
 jobs:
   graphics:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -19,6 +19,9 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --ignore-scripts
+      - name: Dependency security audit
+        run: npm audit --omit=dev --json
+        continue-on-error: true
       - run: node --check phase-2-multi-agent-engine/public/matrix-quantum-v3/graphics.mjs
       - run: python -m py_compile phase-2-multi-agent-engine/graphics/blender/generate_processor.py phase-2-multi-agent-engine/graphics/smoke-preview.py
       - run: |
