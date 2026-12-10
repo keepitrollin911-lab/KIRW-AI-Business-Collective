@@ -25,6 +25,7 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#graphicsStatus').textContent.includes('3D active')",timeout=30000)
         assert page.locator('#graphicsViewport canvas').count()==1
         page.wait_for_function("document.querySelector('#graphicsAssetStatus').textContent.includes('Blender mesh loaded')",timeout=15000)
+        page.locator('#graphicsLab').screenshot(path=f'/tmp/quantum-model/preview-{width}x{height}.png',animations='disabled')
         assert page.locator('#holoOwner').inner_text()==page.locator('#reactorOwner').inner_text()
         assert page.locator('#holoExternal').inner_text()==page.locator('#reactorExternal').inner_text()
         page.locator('#graphicsLight').select_option('blue')

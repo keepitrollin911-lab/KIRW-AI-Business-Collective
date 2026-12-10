@@ -1,4 +1,4 @@
-name: Quantum V3 graphics smoke
+name: Quantum V4 graphics smoke
 on:
   pull_request:
     paths:
@@ -35,10 +35,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends blender python3-numpy
-          mkdir -p phase-2-multi-agent-engine/public/matrix-quantum-v3/models
-          blender --background --factory-startup --python-exit-code 1 --python phase-2-multi-agent-engine/graphics/blender/generate_processor.py -- "$PWD/phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.glb"
-          test -s phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.glb
-          test -s phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.json
+          mkdir -p /tmp/quantum-model
+          blender --background --factory-startup --python-exit-code 1 --python phase-2-multi-agent-engine/graphics/blender/generate_processor.py -- /tmp/quantum-model/master-processor.glb
+          test -s /tmp/quantum-model/master-processor.glb
+          test -s /tmp/quantum-model/master-processor.json
+          echo 'e273194ee87ead328e597c40a7cdd8c1942f85be3bb9f43f16df66a1dcdcdfe7  phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.json' | sha256sum -c -
+          node --input-type=module -e "import {readFileSync} from 'node:fs';import {validateProcessor} from './phase-2-multi-agent-engine/public/matrix-quantum-v3/processor-model.mjs';validateProcessor(JSON.parse(readFileSync('/tmp/quantum-model/master-processor.json','utf8')));console.log('Regenerated mesh validated')"
       - name: Isolated local browser and asset checks
         run: |
           PORT=8765 KIRW_OWNER_TOKEN=fixture-only node phase-2-multi-agent-engine/server/index.js >/tmp/kirw-graphics.log 2>&1 &
@@ -48,20 +50,7 @@ jobs:
       - name: Retain verified model exports for review
         uses: actions/upload-artifact@v4
         with:
-          name: quantum-v4-processor-model
-          path: phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.*
+          name: quantum-v4-model-and-preview
+          path: /tmp/quantum-model/
           if-no-files-found: error
           retention-days: 1
-      - name: Export compact generated browser mesh for source review
-        run: |
-          python - <<'PY'
-          import base64, hashlib, pathlib
-          p=pathlib.Path('phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.json')
-          raw=p.read_bytes()
-          assert len(raw)<=120000
-          data=base64.b64encode(raw).decode('ascii')
-          print('KIRW_GENERATED_MESH_SHA256 '+hashlib.sha256(raw).hexdigest())
-          for i in range(0,len(data),900):
-              print('KIRW_GENERATED_MESH_CHUNK '+str(i//900)+' '+data[i:i+900])
-          print('KIRW_GENERATED_MESH_COUNT '+str((len(data)+899)//900))
-          PY
