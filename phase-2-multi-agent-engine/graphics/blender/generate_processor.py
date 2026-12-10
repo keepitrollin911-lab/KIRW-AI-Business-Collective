@@ -42,7 +42,7 @@ bpy.ops.export_scene.gltf(filepath=str(output),export_format='GLB',export_apply=
 
 # Export a compact, self-contained browser mesh from the same evaluated Blender geometry.
 # Coordinate conversion: Blender Z-up -> Three.js Y-up, preserving winding.
-groups={}
+templates={}
 depsgraph=bpy.context.evaluated_depsgraph_get()
 for obj in sorted(bpy.context.scene.objects,key=lambda o:o.name):
     if obj.type!='MESH':
@@ -51,21 +51,22 @@ for obj in sorted(bpy.context.scene.objects,key=lambda o:o.name):
     mesh=ev.to_mesh()
     try:
         mesh.calc_loop_triangles()
-        for tri in mesh.loop_triangles:
-            mat=mesh.materials[tri.material_index]
-            if mat is None or mat.name not in ('Titanium','Copper','Jade'):
-                raise RuntimeError('Unexpected material')
-            vertices=groups.setdefault(mat.name,[])
-            for idx in tri.vertices:
-                v=ev.matrix_world @ mesh.vertices[idx].co
-                vertices.extend(round(n,5) for n in (v.x,v.z,-v.y))
+        if len(mesh.materials)!=1 or mesh.materials[0].name not in ('Titanium','Copper','Jade'):
+            raise RuntimeError('Unexpected material')
+        mat=mesh.materials[0].name
+        positions=[round(n,5) for vertex in mesh.vertices for n in (vertex.co.x,vertex.co.z,-vertex.co.y)]
+        indices=[int(i) for tri in mesh.loop_triangles for i in tri.vertices]
+        key=json.dumps([mat,positions,indices],separators=(',',':'))
+        template=templates.setdefault(key,{'material':mat,'positions':positions,'indices':indices,'instances':[]})
+        pos=ev.matrix_world.translation
+        template['instances'].append([round(n,5) for n in (pos.x,pos.z,-pos.y)])
     finally:
         ev.to_mesh_clear()
-if set(groups)!= {'Titanium','Copper','Jade'}:
+if set(t['material'] for t in templates.values())!= {'Titanium','Copper','Jade'}:
     raise RuntimeError('Incomplete processor material groups')
-payload={'version':1,'source':'Blender evaluated mesh','groups':[{'material':key,'positions':groups[key]} for key in sorted(groups)]}
+payload={'version':2,'source':'Blender evaluated mesh','groups':list(templates.values())}
 browser_path=output.with_suffix('.json')
 browser_path.write_text(json.dumps(payload,separators=(',',':'),allow_nan=False),encoding='utf-8')
-if browser_path.stat().st_size>400000:
+if browser_path.stat().st_size>120000:
     raise RuntimeError('Browser asset exceeds size limit')
 print('BLENDER EXPORT PASS:',output.stat().st_size,'GLB bytes,',browser_path.stat().st_size,'JSON bytes')

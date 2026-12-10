@@ -25,6 +25,20 @@ with sync_playwright() as p:
         page.wait_for_function("document.querySelector('#graphicsStatus').textContent.includes('3D active')",timeout=30000)
         assert page.locator('#graphicsViewport canvas').count()==1
         page.wait_for_function("document.querySelector('#graphicsAssetStatus').textContent.includes('Blender mesh loaded')",timeout=15000)
+        assert page.locator('#holoOwner').inner_text()==page.locator('#reactorOwner').inner_text()
+        assert page.locator('#holoExternal').inner_text()==page.locator('#reactorExternal').inner_text()
+        page.locator('#graphicsLight').select_option('blue')
+        page.locator('#graphicsZoomIn').click()
+        assert page.locator('#graphicsZoom').input_value()=='21'
+        page.locator('.graphics-profiles summary').click()
+        page.locator('#graphicsProfileSave').click()
+        assert 'saved on this device' in page.locator('#graphicsProfileStatus').inner_text()
+        page.locator('#graphicsLight').select_option('amber')
+        page.locator('#graphicsProfileLoad').click()
+        assert page.locator('#graphicsLight').input_value()=='blue'
+        page.locator('#graphicsProfileReset').click()
+        assert page.locator('#graphicsZoom').input_value()=='23'
+        page.locator('.graphics-profiles summary').click()
         page.locator('#graphicsFocus').click()
         assert page.locator('#graphicsFocus').get_attribute('aria-pressed')=='true'
         page.locator('#graphicsFocus').click()
@@ -50,8 +64,10 @@ with sync_playwright() as p:
         page.locator('#graphicsStart').click()
         assert page.locator('#graphicsViewport canvas').count()==0
         page.route('**/models/master-processor.json',lambda route:route.fulfill(status=404,body='not found'))
+        page.locator('#graphicsBattery').check()
         page.locator('#graphicsStart').click()
         page.wait_for_function("document.querySelector('#graphicsAssetStatus').textContent.includes('procedural fallback')")
+        assert 'Mobile' in page.locator('#graphicsStatus').inner_text()
         assert page.locator('#graphicsViewport canvas').count()==1
         page.locator('#graphicsStart').click()
         assert page.locator('#graphicsViewport canvas').count()==0
@@ -61,6 +77,9 @@ with sync_playwright() as p:
         page.evaluate('''() => {document.querySelector('#revenueChart').innerHTML='<svg class="revenue-plot" data-currency="USD"><rect class="revenue-bar" data-date="2026-12-01" data-minor="1200"/></svg>'}''')
         page.wait_for_function("document.querySelector('#graphicsChartStatus').textContent.startsWith('USD')")
         assert page.locator('#graphicsChart canvas').count()>=1
+        page.locator('#graphicsChartStyle').select_option('line')
+        assert page.evaluate("echarts.getInstanceByDom(document.querySelector('#graphicsChart')).getOption().series[0].type")=='line'
+        assert page.evaluate("echarts.getInstanceByDom(document.querySelector('#graphicsChart')).getOption().series[0].data[0]")==1200
         page.evaluate("document.querySelector('#revenueChart').replaceChildren()")
         page.wait_for_function("document.querySelector('#graphicsChartStatus').textContent.includes('No retained')")
         assert page.locator('#graphicsChart').is_hidden()
@@ -68,6 +87,6 @@ with sync_playwright() as p:
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
         assert not writes,writes
         assert not errors,errors
-        print(f'PASS {width}x{height} local libraries, WebGL, camera, chart and locked controls')
+        print(f'PASS {width}x{height} Blender mesh, fallback, WebGL, camera, visual profiles, battery mode, chart and locked controls')
         page.close()
     browser.close()

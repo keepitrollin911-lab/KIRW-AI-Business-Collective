@@ -21,7 +21,10 @@ jobs:
       - run: npm install --ignore-scripts
       - name: Dependency security audit
         run: npm audit --omit=dev --json
-      - run: node --check phase-2-multi-agent-engine/public/matrix-quantum-v3/graphics.mjs
+      - run: |
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v3/graphics.mjs
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v3/cockpit.mjs
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v3/processor-model.mjs
       - run: python -m py_compile phase-2-multi-agent-engine/graphics/blender/generate_processor.py phase-2-multi-agent-engine/graphics/smoke-preview.py
       - run: |
           python -m venv /tmp/graphics-test
@@ -30,7 +33,7 @@ jobs:
       - name: Generate offline Blender processor assets
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends blender
+          sudo apt-get install -y --no-install-recommends blender python3-numpy
           mkdir -p phase-2-multi-agent-engine/public/matrix-quantum-v3/models
           blender --background --factory-startup --python-exit-code 1 --python phase-2-multi-agent-engine/graphics/blender/generate_processor.py -- "$PWD/phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.glb"
           test -s phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.glb
@@ -44,7 +47,20 @@ jobs:
       - name: Retain verified model exports for review
         uses: actions/upload-artifact@v4
         with:
-          name: quantum-v32-processor-model
+          name: quantum-v4-processor-model
           path: phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.*
           if-no-files-found: error
           retention-days: 1
+      - name: Export compact generated browser mesh for source review
+        run: |
+          python - <<'PY'
+          import base64, hashlib, pathlib
+          p=pathlib.Path('phase-2-multi-agent-engine/public/matrix-quantum-v3/models/master-processor.json')
+          raw=p.read_bytes()
+          assert len(raw)<=120000
+          data=base64.b64encode(raw).decode('ascii')
+          print('KIRW_GENERATED_MESH_SHA256 '+hashlib.sha256(raw).hexdigest())
+          for i in range(0,len(data),900):
+              print('KIRW_GENERATED_MESH_CHUNK '+str(i//900)+' '+data[i:i+900])
+          print('KIRW_GENERATED_MESH_COUNT '+str((len(data)+899)//900))
+          PY

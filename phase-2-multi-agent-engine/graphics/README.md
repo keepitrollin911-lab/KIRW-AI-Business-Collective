@@ -11,3 +11,6 @@ The same source exports a GLB for Blender/editor reuse and a compact JSON mesh f
 
 ## Verification
 Graphics CI checks the dependency audit, browser loading of generated assets, fallback when missing, locked controls, no external writes and desktop/mobile-sized viewports. Real device performance and release approval remain separate.
+
+## V4.0 release candidate
+V3.3 adds locally generated studio reflections and selectable lighting; V3.4 mirrors real existing command status and renders retained cohort values as columns or a trend; V3.5 provides battery rendering mode, frame throttling, discrete touch zoom and on-demand rendering when motion is disabled; V3.6 adds three validated local visual profile slots and full-screen with expanded fallback. V4.0 combines these with the existing full dashboard, business controls, panel arrangement, approval gates and standard non-WebGL fallback. No provider, account, business data, or execution flags are saved in visual profiles. Lighting and reflections are decorative, not agent traffic. Actual phone performance, visual acceptance and release authorization are not established by automated browser tests.
