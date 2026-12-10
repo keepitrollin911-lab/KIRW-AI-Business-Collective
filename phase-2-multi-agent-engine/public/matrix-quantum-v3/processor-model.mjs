@@ -17,5 +17,5 @@ export async function loadProcessor(T){
  if(!response.ok||!response.headers.get('content-type')?.includes('application/json'))throw Error('Model unavailable');
  const raw=await response.text();if(raw.length>120000)throw Error('Asset exceeds budget');
  const groups=validateProcessor(JSON.parse(raw)),model=new T.Group();
- try{for(const g of groups){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(g.positions,3));geo.setIndex(g.indices);geo.computeVertexNormals();const mat=new T.MeshStandardMaterial(palette[g.material]);for(const pos of g.instances){const mesh=new T.Mesh(geo,mat);mesh.position.set(...pos);model.add(mesh)}}return model}catch(error){model.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});throw error}
+ try{for(const g of groups){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(g.positions,3));geo.setIndex(g.indices);geo.computeVertexNormals();const mat=new T.MeshStandardMaterial(palette[g.material]);const mesh=new T.InstancedMesh(geo,mat,g.instances.length),matrix=new T.Matrix4();g.instances.forEach((pos,i)=>mesh.setMatrixAt(i,matrix.makeTranslation(...pos)));mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();model.add(mesh)}return model}catch(error){model.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});throw error}
 }

@@ -25,6 +25,7 @@ jobs:
           node --check phase-2-multi-agent-engine/public/matrix-quantum-v3/graphics.mjs
           node --check phase-2-multi-agent-engine/public/matrix-quantum-v3/cockpit.mjs
           node --check phase-2-multi-agent-engine/public/matrix-quantum-v3/processor-model.mjs
+      - run: node --test phase-2-multi-agent-engine/graphics/test-cockpit.mjs
       - run: python -m py_compile phase-2-multi-agent-engine/graphics/blender/generate_processor.py phase-2-multi-agent-engine/graphics/smoke-preview.py
       - run: |
           python -m venv /tmp/graphics-test

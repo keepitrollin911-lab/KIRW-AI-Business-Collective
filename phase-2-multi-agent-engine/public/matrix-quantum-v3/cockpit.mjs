@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const presets=Object.freeze({jade:{key:0xb9ffe1,rim:0x638dff,exposure:1.15},blue:{key:0xa9d5ff,rim:0x4879ff,exposure:1.12},amber:{key:0xffdfae,rim:0x6ed7c2,exposure:1.08}});
-export function lightingPreset(value){return presets[value]||presets.jade}
+export function lightingPreset(value){return Object.hasOwn(presets,value)?presets[value]:presets.jade}
 // Locally synthesized studio reflection map: no downloads or external assets.
 export function studioEnvironment(T,renderer){
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;

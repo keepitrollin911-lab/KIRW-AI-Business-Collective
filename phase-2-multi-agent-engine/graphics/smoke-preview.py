@@ -38,6 +38,13 @@ with sync_playwright() as p:
         assert page.locator('#graphicsLight').input_value()=='blue'
         page.locator('#graphicsProfileReset').click()
         assert page.locator('#graphicsZoom').input_value()=='23'
+        page.evaluate("window.originalSetItem=Storage.prototype.setItem; Storage.prototype.setItem=function(){throw new Error('fixture quota')}")
+        page.locator('#graphicsProfileSave').click()
+        assert 'Not saved' in page.locator('#graphicsProfileStatus').inner_text()
+        page.evaluate('Storage.prototype.setItem=window.originalSetItem')
+        page.locator('#graphicsProfileLoad').click()
+        assert page.locator('#graphicsZoom').input_value()=='21'
+        page.locator('#graphicsProfileReset').click()
         page.locator('.graphics-profiles summary').click()
         page.locator('#graphicsFocus').click()
         assert page.locator('#graphicsFocus').get_attribute('aria-pressed')=='true'
@@ -66,7 +73,7 @@ with sync_playwright() as p:
         page.route('**/models/master-processor.json',lambda route:route.fulfill(status=404,body='not found'))
         page.locator('#graphicsBattery').check()
         page.locator('#graphicsStart').click()
-        page.wait_for_function("document.querySelector('#graphicsAssetStatus').textContent.includes('procedural fallback')")
+        page.wait_for_function("document.querySelector('#graphicsStatus').textContent.includes('3D active') && document.querySelector('#graphicsAssetStatus').textContent.includes('procedural fallback')")
         assert 'Mobile' in page.locator('#graphicsStatus').inner_text()
         assert page.locator('#graphicsViewport canvas').count()==1
         page.locator('#graphicsStart').click()
@@ -85,6 +92,15 @@ with sync_playwright() as p:
         assert page.locator('#graphicsChart').is_hidden()
         page.locator('#graphicsChartToggle').click()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1')
+        assert not writes,writes
+        page.reload(wait_until='domcontentloaded')
+        page.wait_for_function("document.querySelector('#connection').textContent.includes('rejected')")
+        page.locator('.graphics-profiles summary').click()
+        page.locator('#graphicsProfileLoad').click()
+        assert page.locator('#graphicsLight').input_value()=='blue'
+        assert page.locator('#graphicsZoom').input_value()=='21'
+        assert page.locator('#graphicsViewport canvas').count()==0
+        assert page.locator('#go').is_disabled()
         assert not writes,writes
         assert not errors,errors
         print(f'PASS {width}x{height} Blender mesh, fallback, WebGL, camera, visual profiles, battery mode, chart and locked controls')
