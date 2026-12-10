@@ -1,0 +1,33 @@
+name: Quantum V3 graphics smoke
+on:
+  pull_request:
+    paths:
+      - 'phase-2-multi-agent-engine/public/matrix-quantum-v3/**'
+      - 'phase-2-multi-agent-engine/server/index.js'
+      - 'phase-2-multi-agent-engine/graphics/**'
+      - 'package.json'
+      - '.github/workflows/quantum-graphics.yml'
+permissions:
+  contents: read
+jobs:
+  graphics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts
+      - run: node --check phase-2-multi-agent-engine/public/matrix-quantum-v3/graphics.mjs
+      - run: python -m py_compile phase-2-multi-agent-engine/graphics/blender/generate_processor.py phase-2-multi-agent-engine/graphics/smoke-preview.py
+      - run: |
+          python -m venv /tmp/graphics-test
+          /tmp/graphics-test/bin/pip install playwright==1.51.0
+          /tmp/graphics-test/bin/python -m playwright install --with-deps chromium
+      - name: Isolated local browser and asset checks
+        run: |
+          PORT=8765 KIRW_OWNER_TOKEN=fixture-only node phase-2-multi-agent-engine/server/index.js >/tmp/kirw-graphics.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/health && break; sleep 1; done
+          /tmp/graphics-test/bin/python phase-2-multi-agent-engine/graphics/smoke-preview.py
