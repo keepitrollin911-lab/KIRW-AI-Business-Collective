@@ -18,6 +18,19 @@ app.use((req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.s
 app.get("/", (req,res)=>res.sendFile(path.join(root,"public","matrix-next","index.html")));
 app.get("/matrix-classic", (req,res)=>res.sendFile(path.join(root,"public","index.html")));
 app.get("/matrix-classic/", (req,res)=>res.sendFile(path.join(root,"public","index.html")));
+// Only allowlisted, same-origin graphics assets; no general node_modules access.
+const graphicsAssets = new Map([
+ ["three.module.js","three/build/three.module.js"],["three.core.js","three/build/three.core.js"],
+ ["gsap.min.js","gsap/dist/gsap.min.js"],["echarts.min.js","echarts/dist/echarts.min.js"],
+ ["three-LICENSE","three/LICENSE"],["gsap-LICENSE","gsap/LICENSE"],["echarts-LICENSE","echarts/LICENSE"],["echarts-NOTICE","echarts/NOTICE"]
+]);
+app.get("/quantum-assets/:asset",(req,res)=>{
+ const asset=graphicsAssets.get(req.params.asset);
+ if(!asset)return res.sendStatus(404);
+ const file=path.resolve(root,"..","node_modules",asset);
+ if(!fs.existsSync(file))return res.sendStatus(404);
+ res.sendFile(file);
+});
 app.use(express.static(path.join(root, "public")));
 const agents = JSON.parse(fs.readFileSync(path.join(root,"config","agents.json"),"utf8"));
 const jobs = new Map();
