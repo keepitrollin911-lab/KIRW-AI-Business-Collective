@@ -1,6 +1,7 @@
 """Optional offline Blender asset authoring. Run inside Blender, not on Render."""
 import bpy
 import sys
+import json
 from pathlib import Path
 output=Path(sys.argv[sys.argv.index('--')+1]).resolve()
 if output.suffix.lower()!='.glb':
@@ -38,3 +39,33 @@ for i in range(8):
         block('Contact',(side*.84,v,.08),(.18,.08,.06),gold)
 output.parent.mkdir(parents=True,exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(output),export_format='GLB',export_apply=True)
+
+# Export a compact, self-contained browser mesh from the same evaluated Blender geometry.
+# Coordinate conversion: Blender Z-up -> Three.js Y-up, preserving winding.
+groups={}
+depsgraph=bpy.context.evaluated_depsgraph_get()
+for obj in sorted(bpy.context.scene.objects,key=lambda o:o.name):
+    if obj.type!='MESH':
+        continue
+    ev=obj.evaluated_get(depsgraph)
+    mesh=ev.to_mesh()
+    try:
+        mesh.calc_loop_triangles()
+        for tri in mesh.loop_triangles:
+            mat=mesh.materials[tri.material_index]
+            if mat is None or mat.name not in ('Titanium','Copper','Jade'):
+                raise RuntimeError('Unexpected material')
+            vertices=groups.setdefault(mat.name,[])
+            for idx in tri.vertices:
+                v=ev.matrix_world @ mesh.vertices[idx].co
+                vertices.extend(round(n,5) for n in (v.x,v.z,-v.y))
+    finally:
+        ev.to_mesh_clear()
+if set(groups)!= {'Titanium','Copper','Jade'}:
+    raise RuntimeError('Incomplete processor material groups')
+payload={'version':1,'source':'Blender evaluated mesh','groups':[{'material':key,'positions':groups[key]} for key in sorted(groups)]}
+browser_path=output.with_suffix('.json')
+browser_path.write_text(json.dumps(payload,separators=(',',':'),allow_nan=False),encoding='utf-8')
+if browser_path.stat().st_size>400000:
+    raise RuntimeError('Browser asset exceeds size limit')
+print('BLENDER EXPORT PASS:',output.stat().st_size,'GLB bytes,',browser_path.stat().st_size,'JSON bytes')

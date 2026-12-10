@@ -1,4 +1,5 @@
 import {money} from '../matrix-view.mjs';
+import {loadProcessor} from './processor-model.mjs';
 const $=id=>document.getElementById(id), root='/quantum-assets/';
 const motion=()=>!matchMedia('(prefers-reduced-motion: reduce)').matches&&!$('reduceMotion').checked&&document.body.dataset.theme!=='performance';
 let active=null,busy=false,gsap,chart=null,chartBusy=false,viewportVisible=true;
@@ -8,7 +9,7 @@ function library(file,key){if(globalThis[key])return Promise.resolve(globalThis[
 function quality(){const q=$('graphicsQuality').value;return q==='auto'?(matchMedia('(max-width: 700px)').matches||navigator.deviceMemory&&navigator.deviceMemory<=4?'low':'high'):q}
 function stop(message='3D disabled. Standard dashboard remains active.'){
  const s=active;active=null;if(s){cancelAnimationFrame(s.frame);s.ro.disconnect();s.ob.disconnect();gsap?.killTweensOf(s.pose);s.renderer.domElement.removeEventListener('webglcontextlost',s.lost);const materials=new Set(),geometries=new Set();s.scene.traverse(o=>{if(o.geometry)geometries.add(o.geometry);if(o.material)materials.add(o.material)});geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());s.renderer.dispose();s.renderer.domElement.remove()}
- $('graphicsStandby').hidden=false;$('graphicsStart').textContent='Enable 3D';$('graphicsStatus').textContent=message;
+ $('graphicsStandby').hidden=false;$('graphicsAssetStatus').textContent='Processor model: procedural fallback.';$('graphicsStart').textContent='Enable 3D';$('graphicsStatus').textContent=message;
 }
 async function start(){
  if(busy||active)return;busy=true;$('graphicsStart').disabled=true;$('graphicsStatus').textContent='Loading local 3D engine…';let renderer,ro,ob;
@@ -21,7 +22,7 @@ async function start(){
  const traceMat=new T.ShaderMaterial({uniforms:{uTime:{value:0}},vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform float uTime;varying vec3 vP;void main(){float p=pow(0.5+0.5*sin(vP.x*1.6+vP.z*1.6-uTime*2.1),5.0);gl_FragColor=vec4(mix(vec3(.08,.27,.25),vec3(.33,1.,.71),p),1.);}'});
  function trace(pts){board.add(new T.Line(new T.BufferGeometry().setFromPoints(pts.map(a=>new T.Vector3(...a))),traceMat))}
  for(let i=-7;i<=7;i++){trace([[-7,.09,i],[7,.09,i]]);trace([[i,.095,-7],[i,.095,7]])}
- box(2.5,.45,2.5,metal,0,.35,0);box(2.06,.2,2.06,edge,0,.68,0);
+ const masterBase=new T.Group();board.add(masterBase);box(2.5,.45,2.5,metal,0,.35,0,masterBase);box(2.06,.2,2.06,edge,0,.68,0,masterBase);
  const orb=new T.Mesh(new T.IcosahedronGeometry(.72,2),new T.MeshStandardMaterial({color:0x72ffe0,emissive:0x16b48a,emissiveIntensity:1.1,metalness:.4,roughness:.2}));orb.position.y=1.34;board.add(orb);for(const r of [1.14,1.43,1.72]){const ring=new T.Mesh(new T.TorusGeometry(r,.045,8,64),gold);ring.rotation.x=Math.PI/2;ring.position.y=.86;board.add(ring)}
  // Machined chassis details, copper rails, capacitors and a translucent reactor ring.
  for(const side of [-1,1]){box(.18,.25,13.8,gold,side*7.02,.18,0);box(13.8,.25,.18,gold,0,.18,side*7.02)}
@@ -39,6 +40,12 @@ async function start(){
  const lost=e=>{e.preventDefault();stop('WebGL context lost. Standard dashboard remains active.')};renderer.domElement.addEventListener('webglcontextlost',lost);
  const ray=new T.Raycaster(),pt=new T.Vector2();let drag=null,suppressClick=false;const canvas=renderer.domElement;canvas.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,y:e.clientY,angle:pose.angle,moved:false};suppressClick=false});canvas.addEventListener('pointermove',e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(!drag.moved){if(Math.abs(dx)<9||Math.abs(dx)<Math.abs(dy))return;drag.moved=true;canvas.setPointerCapture(e.pointerId);gsap.killTweensOf(pose)}pose.angle=((drag.angle+dx*.55+180)%360+360)%360-180;$('graphicsRotate').value=String(Math.round(pose.angle));suppressClick=true});const endDrag=e=>{if(drag?.id===e.pointerId){suppressClick=drag.moved;drag=null}};canvas.addEventListener('pointerup',endDrag);canvas.addEventListener('pointercancel',endDrag);canvas.addEventListener('lostpointercapture',endDrag);renderer.domElement.addEventListener('click',e=>{if(!active)return;const r=renderer.domElement.getBoundingClientRect();pt.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pt,camera);if(suppressClick)return;const hit=ray.intersectObjects(picks,true)[0]?.object.parent.userData;if(hit?.kind==='division')document.querySelectorAll('#network .node')[hit.index]?.click();if(hit?.kind==='role')document.querySelectorAll('#signals button')[hit.index]?.click()});
  const s={renderer,scene,ro,ob,lost,pose,frame:0};active=s;$('graphicsStandby').hidden=true;$('graphicsStart').textContent='Disable 3D';$('graphicsStatus').textContent='3D active · '+(quality()==='high'?'Ultra':'Mobile')+' · decorative lighting';
+ $('graphicsAssetStatus').textContent='Processor model: checking local asset…';
+ loadProcessor(T).then(model=>{
+   if(active!==s){model.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});return}
+   masterBase.visible=false;model.scale.setScalar(1.25);model.position.y=.08;board.add(model);
+   $('graphicsAssetStatus').textContent='Processor model: Blender mesh loaded.';
+ }).catch(()=>{if(active===s)$('graphicsAssetStatus').textContent='Processor model: procedural fallback.'});
  let last=-Infinity;function frame(ms){if(active!==s)return;s.frame=requestAnimationFrame(frame);if(document.hidden||!viewportVisible||ms-last<(quality()==='low'?33:16))return;last=ms;const a=pose.angle*Math.PI/180,d=pose.distance;camera.position.set(Math.sin(a)*d*.73,d*.76,Math.cos(a)*d*.73);camera.lookAt(0,0,0);traceMat.uniforms.uTime.value=motion()?ms/1000:0;orb.rotation.y=motion()?ms*.00035:0;halo.material.opacity=motion()?.45+.18*Math.sin(ms*.0015):.6;renderer.render(scene,camera)}frame(0);
  }catch(e){if(active)stop('3D unavailable. Standard dashboard remains active.');else{ro?.disconnect();ob?.disconnect();renderer?.dispose();$('graphicsViewport').replaceChildren();$('graphicsStatus').textContent='3D unavailable. Standard dashboard remains active.'}}finally{busy=false;$('graphicsStart').disabled=false}
 }

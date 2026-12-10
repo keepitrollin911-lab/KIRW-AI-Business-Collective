@@ -24,6 +24,7 @@ with sync_playwright() as p:
         page.locator('#graphicsStart').click()
         page.wait_for_function("document.querySelector('#graphicsStatus').textContent.includes('3D active')",timeout=30000)
         assert page.locator('#graphicsViewport canvas').count()==1
+        page.wait_for_function("document.querySelector('#graphicsAssetStatus').textContent.includes('Blender mesh loaded')",timeout=15000)
         page.locator('#graphicsFocus').click()
         assert page.locator('#graphicsFocus').get_attribute('aria-pressed')=='true'
         page.locator('#graphicsFocus').click()
@@ -46,6 +47,12 @@ with sync_playwright() as p:
         page.locator('#graphicsReset').click()
         assert page.locator('#graphicsRotate').input_value()=='0'
         assert page.locator('#go').is_disabled()
+        page.locator('#graphicsStart').click()
+        assert page.locator('#graphicsViewport canvas').count()==0
+        page.route('**/models/master-processor.json',lambda route:route.fulfill(status=404,body='not found'))
+        page.locator('#graphicsStart').click()
+        page.wait_for_function("document.querySelector('#graphicsAssetStatus').textContent.includes('procedural fallback')")
+        assert page.locator('#graphicsViewport canvas').count()==1
         page.locator('#graphicsStart').click()
         assert page.locator('#graphicsViewport canvas').count()==0
         page.locator('#graphicsChartToggle').click()
