@@ -39,10 +39,10 @@ with sync_playwright() as p:
         assert page.locator('#graphicsLight').input_value()=='blue'
         page.locator('#graphicsProfileReset').click()
         assert page.locator('#graphicsZoom').input_value()=='23'
-        page.evaluate("window.originalSetItem=Storage.prototype.setItem; Storage.prototype.setItem=function(){throw new Error('fixture quota')}")
+        page.evaluate("() => { window.originalSetItem=Storage.prototype.setItem; Storage.prototype.setItem=function(){throw new Error('fixture quota')}; }")
         page.locator('#graphicsProfileSave').click()
         assert 'Not saved' in page.locator('#graphicsProfileStatus').inner_text()
-        page.evaluate('Storage.prototype.setItem=window.originalSetItem')
+        page.evaluate("() => { Storage.prototype.setItem=window.originalSetItem; delete window.originalSetItem; }")
         page.locator('#graphicsProfileLoad').click()
         assert page.locator('#graphicsZoom').input_value()=='21'
         page.locator('#graphicsProfileReset').click()
