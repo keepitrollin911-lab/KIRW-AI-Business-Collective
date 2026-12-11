@@ -1,0 +1,26 @@
+name: Quantum V7 landscape cockpit smoke
+on:
+  pull_request:
+    paths:
+      - 'phase-2-multi-agent-engine/public/matrix-quantum-v7/**'
+      - 'phase-2-multi-agent-engine/test/quantum-v7.test.js'
+      - '.github/workflows/quantum-v7-landscape.yml'
+permissions:
+  contents: read
+jobs:
+  landscape:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and preview safeguards
+        run: |
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v7/cockpit.mjs
+          node --test phase-2-multi-agent-engine/test/quantum-v7.test.js
+      - name: Existing business regression tests
+        run: |
+          npm install --ignore-scripts
+          npm test
