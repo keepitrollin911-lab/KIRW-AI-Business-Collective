@@ -27,7 +27,11 @@ with sync_playwright() as p:
   page.wait_for_function("document.querySelector('#graphicsAssetStatus').textContent.includes('Blender mesh loaded')",timeout=15000)
   assert page.locator('#graphicsViewport canvas').count()==1
   assert page.locator('#networkFallback').get_attribute('open') is None
+  page.locator('#graphicsViewport').screenshot(path=f'/tmp/quantum-v5/scene-{width}x{height}.png',animations='disabled')
+  page.evaluate('window.scrollTo(0,0)')
+  page.wait_for_function('window.scrollY===0')
   page.screenshot(path=f'/tmp/quantum-v5/cockpit-{width}x{height}.png',animations='disabled')
+  assert page.locator('#graphicsTitle').is_visible()
   page.locator('#cinematicOptics summary').click()
   page.locator('#graphicsLight').select_option('blue')
   page.locator('#graphicsInspect').select_option(index=1)
