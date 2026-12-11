@@ -19,7 +19,17 @@ export function decorateChip(T,g,size,index,button,{metal,gold,edge,high}){
  for(const side of [-1,1]){for(let i=0;i<(high?7:4);i++){const n=(i-((high?7:4)-1)/2)*size*.105;box(T,g,gold,.15,.08,.065,side*size*.51,.20,n)}}
  const mark=button.querySelector('b')?.textContent||'Division '+(index+1);const tex=nameplate(T,mark);
  if(tex){const plaque=new T.Mesh(new T.PlaneGeometry(size*.88,size*.34),new T.MeshBasicMaterial({map:tex}));plaque.rotation.x=-Math.PI/2;plaque.position.set(0,.88,size*.25);g.add(plaque)}
- if(high){for(let i=0;i<4;i++)box(T,g,edge,size*.07,.10,size*.23,(-.24+i*.16)*size,.72,-size*.26,true)}
+ // Five physical package families, with three distinct accent finishes.
+ const family=index%5,accent=[0x70e6b4,0x79bfff,0xe8b36c][Math.floor(index/5)%3];
+ const signal=new T.MeshStandardMaterial({color:accent,emissive:accent,emissiveIntensity:.32,metalness:.45,roughness:.32});
+ const count=high?6:3;
+ if(family===0){for(let i=0;i<count;i++)box(T,g,edge,size*.065,.18,size*.32,(-.28+i*.56/(count-1))*size,.78,-size*.23,high)}
+ else if(family===1){const ring=new T.Mesh(new T.TorusGeometry(size*.17,.035,6,high?32:16),signal);ring.rotation.x=-Math.PI/2;ring.position.set(0,.88,-size*.23);g.add(ring)}
+ else if(family===2){for(const x of [-.22,.22])box(T,g,signal,size*.12,.08,size*.32,x*size,.77,-size*.22,high)}
+ else if(family===3){for(let i=0;i<3;i++)box(T,g,metal,size*.52,.065,size*.07,0,.76+i*.07,(-.31+i*.08)*size,high)}
+ else {const cap=new T.Mesh(new T.CylinderGeometry(size*.13,size*.17,.15,6),signal);cap.position.set(0,.81,-size*.23);g.add(cap)}
+ for(const x of [-.36,.36])box(T,g,signal,size*.045,.035,size*.045,x*size,.73,size*.39);
+ g.userData.packageFamily=family;g.userData.packageFinish=Math.floor(index/5)%3;
 }
 export function reactorAssembly(T,board,{metal,gold,edge,high}){const g=new T.Group();g.name='V5 turbine assembly';board.add(g);const ring=new T.Mesh(new T.TorusGeometry(2.05,.11,high?12:6,high?80:40),metal);ring.rotation.x=Math.PI/2;ring.position.y=.5;ring.castShadow=high;g.add(ring);const jade=new T.MeshBasicMaterial({color:0x5cf6bc});for(let i=0;i<12;i++){const a=i*Math.PI/6;const strut=box(T,g,edge,.33,.27,.62,2.02*Math.cos(a),.47,2.02*Math.sin(a),high);strut.rotation.y=-a;box(T,g,jade,.16,.035,.16,2.02*Math.cos(a),.63,2.02*Math.sin(a))}
  const c=document.createElement('canvas');c.width=c.height=128;const ctx=c.getContext('2d');if(ctx){const r=ctx.createRadialGradient(64,64,3,64,64,64);r.addColorStop(0,'rgba(102,255,192,.42)');r.addColorStop(.35,'rgba(55,240,150,.12)');r.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=r;ctx.fillRect(0,0,128,128);const texture=new T.CanvasTexture(c),m=new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false,blending:T.AdditiveBlending});const sprite=new T.Sprite(m);sprite.position.y=1.6;sprite.scale.set(5,5,1);board.add(sprite)}return g}
