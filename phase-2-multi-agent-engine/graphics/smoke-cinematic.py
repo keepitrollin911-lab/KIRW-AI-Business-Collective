@@ -27,6 +27,11 @@ with sync_playwright() as p:
   page.wait_for_function("document.querySelector('#graphicsAssetStatus').textContent.includes('Blender mesh loaded')",timeout=15000)
   assert page.locator('#graphicsViewport canvas').count()==1
   assert page.locator('#networkFallback').get_attribute('open') is None
+  assert page.locator('#cinemaBoot').is_hidden()
+  page.locator('#cinemaFocus').click()
+  assert page.locator('body').get_attribute('data-cinema-focus')=='true'
+  page.locator('#cinemaFocus').click()
+  assert page.locator('body').get_attribute('data-cinema-focus')=='false'
   page.locator('#graphicsViewport').screenshot(path=f'/tmp/quantum-v5/scene-{width}x{height}.png',animations='disabled')
   page.evaluate('window.scrollTo(0,0)')
   page.wait_for_function('window.scrollY===0')
