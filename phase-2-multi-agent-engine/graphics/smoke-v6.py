@@ -34,9 +34,9 @@ with sync_playwright() as p:
         page.locator('#nodes .node.revenue').first.click()
         assert page.locator('#selection h2').count()==1
         assert page.locator('#selection li').count()==3
-        before=page.locator('#zoomReadout').input_value()
+        before=page.locator('#zoomReadout').inner_text()
         page.locator('#zoomIn').click()
-        after=page.locator('#zoomReadout').input_value()
+        after=page.locator('#zoomReadout').inner_text()
         assert before!=after
         page.locator('#search').fill('Payhip')
         assert page.locator('#nodes .revenue:visible').count()==1
