@@ -1,0 +1,41 @@
+name: Quantum V5 cinematic smoke
+on:
+  pull_request:
+    paths:
+      - 'phase-2-multi-agent-engine/public/matrix-quantum-v5/**'
+      - 'phase-2-multi-agent-engine/graphics/smoke-cinematic.py'
+      - '.github/workflows/quantum-cinematic.yml'
+permissions:
+  contents: read
+jobs:
+  cinematic:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --ignore-scripts
+      - run: npm audit --omit=dev
+      - run: |
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v5/graphics.mjs
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v5/hardware.mjs
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v5/cockpit.mjs
+          python -m py_compile phase-2-multi-agent-engine/graphics/smoke-cinematic.py
+      - run: |
+          python -m venv /tmp/cinematic-test
+          /tmp/cinematic-test/bin/pip install playwright==1.51.0
+          /tmp/cinematic-test/bin/python -m playwright install --with-deps chromium
+      - name: Fixture-only V5 smoke
+        run: |
+          PORT=8765 KIRW_OWNER_TOKEN=fixture-only node phase-2-multi-agent-engine/server/index.js >/tmp/kirw-cinematic.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/health && break; sleep 1; done
+          /tmp/cinematic-test/bin/python phase-2-multi-agent-engine/graphics/smoke-cinematic.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quantum-v5-fixture-previews
+          path: /tmp/quantum-v5/
+          if-no-files-found: error
+          retention-days: 1

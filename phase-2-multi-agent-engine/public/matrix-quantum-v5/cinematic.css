@@ -1,0 +1,31 @@
+/* Quantum V5: independent visual layer; original engine IDs and controls remain intact. */
+.cinematic-console{--metal:#486167;--glass:#09151a;background:radial-gradient(ellipse at 50% 20%,#193534 0,transparent 50%),#03070a;}
+.cinematic-console .top{padding:12px 20px;border-color:#527c71;background:linear-gradient(180deg,#25383d 0,#101e24 16%,#080e12 95%);box-shadow:inset 0 1px #94c0b866,0 8px 30px #0008}
+.cinematic-console .console-banner{background:#070e13;border-color:#39534f}
+.cinematic-console .metrics{margin:8px 14px;gap:6px}.cinematic-console .metrics div{padding:8px 4px;background:linear-gradient(#1a2e33,#081317);border-radius:4px 10px}
+.cinematic-console .metrics strong{font-size:clamp(17px,1.8vw,25px)}
+.cinematic-console .panel{background:linear-gradient(155deg,#263b41 0%,#101e24 4%,#09151a 58%,#080e13 100%);border:1px solid #4d6b67;border-radius:5px 13px;box-shadow:inset 0 1px #bfd3cf3b, inset 0 -2px #0009,0 10px 22px #0008;padding:13px}
+.cinematic-console .panel h2{color:#a6f7d3;font-family:Orbitron,monospace;font-size:11px;letter-spacing:.09em}
+.cinematic-console .board{position:relative;top:auto;min-width:0;border:0;background:transparent;box-shadow:none;overflow:visible}
+.cinematic-console .board:before{display:none}
+.cinematic-console .board-label{border:1px solid #354c4c;border-radius:4px;background:linear-gradient(#203339,#081317)}
+.cinematic-console .graphics-lab{background:transparent;border:0;padding:0;margin:8px 0;box-shadow:none}
+.cinematic-console .graphics-head{padding:6px 10px}.cinematic-console .graphics-head h2{font-size:clamp(13px,1.4vw,19px);letter-spacing:.12em}
+.cinematic-console .graphics-stage{height:clamp(380px,55vh,690px);border:2px solid #536d69;border-radius:10px;background:radial-gradient(ellipse at 50% 42%,#24463b,#060d12 68%);box-shadow:inset 0 0 30px #000a,0 0 32px #46e4a217}
+.cinematic-console .graphics-stage::after{content:"";position:absolute;inset:7px;border:1px solid #7bfbc12c;border-radius:5px;pointer-events:none}
+.cinematic-console .holo-overlay{z-index:2;inset:15px 17px auto;color:#a9ded4}
+.v5-standby-reactor{position:relative;width:160px;height:160px;margin:0 auto;display:grid;place-items:center;border:1px solid #75f8c5;border-radius:50%;background:radial-gradient(circle,#1b513f 4%,#12372d 34%,#061216 59%,#2b524b 60%,#091518 67%);box-shadow:0 0 35px #65f3b94d,inset 0 0 22px #81ffbf33}
+.v5-standby-reactor i{position:absolute;inset:12px;border:1px solid #75aeff;border-radius:50%}.v5-standby-reactor i:nth-child(2){inset:23px;border-style:dashed}.v5-standby-reactor i:nth-child(3){inset:-16px;border-color:#2c7565;border-style:dashed}
+.cinematic-console #graphicsStandby{gap:20px}.cinematic-console #graphicsStandby b{font-size:4.2rem;line-height:1}
+#cinematicCommand{display:grid;gap:5px;justify-items:center;padding:10px;border:1px solid #526c65;background:linear-gradient(180deg,#1c3032,#071217);border-radius:6px 12px;margin:9px 0}
+#cinematicCommand #go{position:static;transform:none;inset:auto;width:min(100%,420px);min-height:58px;margin:0;border-radius:4px 14px;font-size:clamp(16px,1.7vw,23px);letter-spacing:.06em;background:linear-gradient(180deg,#416c52 0,#224635 9%,#0a2119 85%);box-shadow:inset 0 1px #b7ffe1a0,0 0 18px #4cf0a633}
+#cinematicCommand #go:disabled{color:#c6d5ce;opacity:.68;box-shadow:none}#cinematicCommand span{color:#f2ce89;font:11px monospace;text-align:center}
+.v5-optics-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0}.v5-optics-bar button{min-height:48px;flex:1 1 160px}.v5-optics-bar a{flex:0 1 auto;text-align:center;font-size:12px}
+#cinematicOptics,#networkFallback{padding:10px;border:1px solid #38534f;border-radius:6px;margin:8px 0;background:#0b191d}
+#cinematicOptics summary,#networkFallback summary{cursor:pointer;min-height:36px;font-weight:600;color:#b5e8d6}
+.cinematic-console .graphics-controls{gap:8px}.cinematic-console #networkFallback:not([open]) #network{display:none}
+.cinematic-console .platform{display:none}.cinematic-console .graphics-profiles{background:#081418}
+.cinematic-console .graphics-lab[data-expanded="true"] .graphics-stage,.cinematic-console .graphics-lab[data-immersive="true"] .graphics-stage{height:clamp(380px,75vh,830px)}
+@media(min-width:1101px){.cinematic-console .layout{grid-template-columns:minmax(185px,19fr) minmax(0,58fr) minmax(220px,23fr);gap:10px;padding:0 12px 12px}.cinematic-console .stack{gap:10px}.cinematic-console #quantumRight #revenue{order:-1}}
+@media(max-width:600px){.cinematic-console .layout{display:flex;flex-direction:column;gap:9px}.cinematic-console .layout>.board{order:-1}.cinematic-console .layout>*{width:100%;min-width:0}.cinematic-console .metrics{margin:8px}.cinematic-console .graphics-stage{height:clamp(300px,42dvh,420px)}.cinematic-console .graphics-lab[data-expanded="true"] .graphics-stage,.cinematic-console .graphics-lab[data-immersive="true"] .graphics-stage{height:clamp(330px,60dvh,540px)}.cinematic-console .graphics-head{padding:5px}.cinematic-console .graphics-head span{font-size:9px}.cinematic-console .graphics-controls button,.cinematic-console .graphics-controls select{min-height:48px}.cinematic-console .holo-instruments strong{font-size:11px}.cinematic-console .panel h2{font-size:12px}}
+.cinematic-console[data-theme=performance] .graphics-stage,.cinematic-console[data-theme=performance] .panel{box-shadow:none}
