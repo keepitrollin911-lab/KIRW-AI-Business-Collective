@@ -9,18 +9,28 @@ with sync_playwright() as p:
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         response=page.goto(BASE,wait_until='networkidle')
         assert response and response.status==200,(name,response.status if response else None)
-        assert page.locator('.bubble.stream').count()==18
-        assert page.locator('.bubble.ai').count()==9
-        assert page.locator('#platformGrid button').count()==24
-        assert page.locator('#go').is_disabled()
+        assert page.locator('.bubble').count()==24,(name,page.locator('.bubble').count())
+        assert page.locator('#platformGrid button').count()==30
+        assert page.locator('#go').is_enabled()
+        assert page.locator('.crown-svg').is_visible()
         assert not page.locator('.rotate').is_visible()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 1'),name+' horizontal overflow'
         assert page.evaluate('document.documentElement.scrollHeight <= innerHeight + 1'),name+' vertical overflow'
-        page.locator('.bubble.ai').first.click(force=True)
+        page.locator('.bubble').first.click(force=True)
         assert page.locator('#detail').is_visible()
         page.locator('#closeDetail').click()
         assert page.locator('#detail').is_hidden()
-        page.screenshot(path=str(OUT/(name+'.png')),full_page=True)
+        page.locator('#platformNext').click()
+        assert page.locator('#platformGrid button').count()==15
+        page.locator('#platformPrev').click()
+        assert page.locator('#platformGrid button').count()==30
+        page.locator('#go').click(force=True)
+        assert page.locator('#goModal').is_visible()
+        page.locator('#goDryRun').click()
+        assert 'No jobs started' in page.locator('#goResult').inner_text()
+        page.locator('#goDismiss').click()
+        assert page.locator('#goModal').is_hidden()
+        page.screenshot(path=str(OUT/(name+'.png')),full_page=True,animations='disabled')
         assert not errors,(name,errors)
         page.close()
     page=browser.new_page(viewport={'width':412,'height':915},is_mobile=True,has_touch=True)
@@ -28,4 +38,4 @@ with sync_playwright() as p:
     assert page.locator('.rotate').is_visible()
     page.screenshot(path=str(OUT/'portrait-rotate-prompt.png'))
     browser.close()
-print('Quantum V7 browser smoke passed: 3 landscape sizes, portrait fallback, click details, no overflow, no page errors')
+print('KIRW V7 cinematic smoke: crown, 24 revenue orbs, 45 paginated accounts, GO safety, all screen sizes PASSED')
