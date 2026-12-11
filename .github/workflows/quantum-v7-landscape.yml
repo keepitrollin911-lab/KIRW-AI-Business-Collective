@@ -5,6 +5,7 @@ on:
       - 'phase-2-multi-agent-engine/public/matrix-quantum-v7/**'
       - 'phase-2-multi-agent-engine/test/quantum-v7.test.js'
       - '.github/workflows/quantum-v7-landscape.yml'
+      - 'phase-2-multi-agent-engine/graphics/smoke-v7.py'
 permissions:
   contents: read
 jobs:
@@ -24,3 +25,24 @@ jobs:
         run: |
           npm install --ignore-scripts
           npm test
+      - name: Install headless Chromium test runtime
+        run: |
+          python -m venv /tmp/v7-playwright
+          /tmp/v7-playwright/bin/pip install playwright==1.51.0
+          /tmp/v7-playwright/bin/python -m playwright install --with-deps chromium
+      - name: Android landscape and portrait fallback browser smoke
+        run: |
+          PORT=8765 KIRW_OWNER_TOKEN=fixture-only node phase-2-multi-agent-engine/server/index.js >/tmp/quantum-v7-server.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/health >/dev/null; then break; fi
+            sleep 1
+          done
+          /tmp/v7-playwright/bin/python phase-2-multi-agent-engine/graphics/smoke-v7.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quantum-v7-landscape-screenshots
+          path: /tmp/quantum-v7/
+          if-no-files-found: warn
+          retention-days: 2
