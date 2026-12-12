@@ -5,3 +5,6 @@
 
 /* Visual-only energy surge after explicit GO demo authorization. */
 .demo-burst .core-halo{animation:demoFlash .7s ease-out}.demo-burst .wires{filter:drop-shadow(0 0 10px #b74eff) brightness(1.75)}@keyframes demoFlash{0%{filter:drop-shadow(0 0 8px #6eff90) brightness(1)}35%{filter:drop-shadow(0 0 45px #e4ff84) brightness(1.8)}100%{filter:drop-shadow(0 0 18px #28ff5f) brightness(1)}}
+
+/* Functional workspace links retain the approved cinematic theme and layout. */
+.workspace-link,.owner-workspace{display:inline-block;margin:5px 3px 4px;padding:6px 9px;color:#d9ffdd;border:1px solid #51dd88;border-radius:5px;text-decoration:none;background:linear-gradient(150deg,#153e1f,#100b25);box-shadow:inset 0 0 9px #3aff6755,0 0 6px #a547ff55;font-size:clamp(9px,.9vw,12px);font-weight:800;letter-spacing:.03em}.workspace-link:hover,.owner-workspace:hover{background:#1c522e;filter:brightness(1.23)}.workspace-link[hidden]{display:none}.modal-actions{flex-wrap:wrap;align-items:center}
