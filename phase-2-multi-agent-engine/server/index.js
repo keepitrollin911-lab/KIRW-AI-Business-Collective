@@ -7,6 +7,7 @@ import crypto from "node:crypto";
 import { createCreditRecoveryRouter } from "./credit-recovery.js";
 import { createContentRouter } from "./content-engine.js";
 import { createAutomationRouter } from "./automation-router.js";
+import { buildCockpitOverview } from "./cockpit-overview.js";
 
 dotenv.config();
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -18,6 +19,7 @@ app.use((req,res,next)=>{res.setHeader("X-Content-Type-Options","nosniff");res.s
 app.get("/", (req,res)=>res.sendFile(path.join(root,"public","matrix-next","index.html")));
 app.get("/matrix-classic", (req,res)=>res.sendFile(path.join(root,"public","index.html")));
 app.get("/matrix-classic/", (req,res)=>res.sendFile(path.join(root,"public","index.html")));
+app.get(["/command","/command/"],(req,res)=>res.redirect(302,"/matrix-quantum-v7/"));
 // Only allowlisted, same-origin graphics assets; no general node_modules access.
 const graphicsAssets = new Map([
  ["three.module.js","three/build/three.module.js"],["three.core.js","three/build/three.core.js"],
@@ -46,6 +48,7 @@ function freeOnly(){return true;}
 async function callModel(systemPrompt,userPrompt){
  return runWithFallback({providers:[],systemPrompt,userPrompt,freeOnly:true});
 }
+app.get("/api/cockpit/overview",(req,res)=>{res.setHeader("Cache-Control","no-store");res.json(buildCockpitOverview({registeredAgents:agents.length,queuedJobs:jobs.size}));});
 app.get("/api/status",(req,res)=>{const cfg=getProviderConfig();res.json({ok:true,providerConnected:Boolean(cfg.key),providerActive:false,freeOnly:freeOnly(),providerModel:null,aiMode:"local-template",startupBudgetUsd:0,dailyAiBudgetUsd:0,externalAiCallsAllowed:false,approvalRequired:true,agents:agents.length,jobs:jobs.size,note:"Zero-budget lock: local templates only; no external AI, publishing, payment or spending actions enabled."});});
 function ownerGuard(req,res,next){
  const secret=process.env.KIRW_OWNER_TOKEN;
