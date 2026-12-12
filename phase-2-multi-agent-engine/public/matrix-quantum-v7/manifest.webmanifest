@@ -1,0 +1,10 @@
+{
+  "name": "KIRW Quantum V7 Matrix Command Center",
+  "short_name": "KIRW V7",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#010704",
+  "theme_color": "#020a06"
+}
