@@ -6,5 +6,13 @@
   "display": "standalone",
   "orientation": "landscape",
   "background_color": "#010704",
-  "theme_color": "#020a06"
+  "theme_color": "#020a06",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
