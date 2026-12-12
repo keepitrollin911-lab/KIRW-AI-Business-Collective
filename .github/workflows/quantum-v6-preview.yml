@@ -1,0 +1,52 @@
+name: Quantum V6 revenue network smoke
+on:
+  pull_request:
+    paths:
+      - 'phase-2-multi-agent-engine/public/matrix-quantum-v6/**'
+      - 'phase-2-multi-agent-engine/test/quantum-v6.test.js'
+      - 'phase-2-multi-agent-engine/graphics/smoke-v6.py'
+      - '.github/workflows/quantum-v6-preview.yml'
+permissions:
+  contents: read
+jobs:
+  revenue-network:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate V6 modules
+        run: |
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v6/streams.mjs
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v6/network.mjs
+          node --check phase-2-multi-agent-engine/test/quantum-v6.test.js
+          python -m py_compile phase-2-multi-agent-engine/graphics/smoke-v6.py
+      - name: Validate V6 route and safety tests
+        run: node --test phase-2-multi-agent-engine/test/quantum-v6.test.js
+      - name: Existing business regressions
+        run: |
+          npm install --ignore-scripts
+          npm test
+      - name: Install browser test runtime
+        run: |
+          python -m venv /tmp/v6-playwright
+          /tmp/v6-playwright/bin/pip install playwright==1.51.0
+          /tmp/v6-playwright/bin/python -m playwright install --with-deps chromium
+      - name: Android and desktop browser smoke
+        run: |
+          PORT=8765 KIRW_OWNER_TOKEN=fixture-only node phase-2-multi-agent-engine/server/index.js >/tmp/quantum-v6-server.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/health >/dev/null; then break; fi
+            sleep 1
+          done
+          /tmp/v6-playwright/bin/python phase-2-multi-agent-engine/graphics/smoke-v6.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quantum-v6-android-desktop-previews
+          path: /tmp/quantum-v6/
+          if-no-files-found: warn
+          retention-days: 1
