@@ -9,6 +9,11 @@ with sync_playwright() as p:
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         response=page.goto(BASE,wait_until='networkidle')
         assert response and response.status==200,(name,response.status if response else None)
+        overview=page.request.get('http://127.0.0.1:8765/api/cockpit/overview')
+        assert overview.ok and overview.json()['freeOnly'] is True,name+' backend overview'
+        assert overview.json()['externalAiCallsAllowed'] is False
+        page.wait_for_function("document.getElementById('liveEngineState')?.textContent==='ONLINE · LOCAL'",timeout=10000)
+        assert page.locator('#registeredAgents').inner_text().isdigit()
         assert page.locator('.bubble').count()==24,(name,page.locator('.bubble').count())
         assert page.locator('#platformGrid button').count()==30
         assert page.locator('#go').is_enabled()
@@ -18,6 +23,8 @@ with sync_playwright() as p:
         assert page.evaluate('document.documentElement.scrollHeight <= innerHeight + 1'),name+' vertical overflow'
         page.locator('.bubble').first.click(force=True)
         assert page.locator('#detail').is_visible()
+        assert page.locator('#detailWorkspace').is_visible()
+        assert page.locator('#detailWorkspace').get_attribute('href')=='/automation/'
         page.locator('#closeDetail').click()
         assert page.locator('#detail').is_hidden()
         page.locator('#platformNext').click()
