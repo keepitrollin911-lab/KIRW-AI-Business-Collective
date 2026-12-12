@@ -1,0 +1,51 @@
+name: Quantum V7 landscape cockpit smoke
+on:
+  pull_request:
+    paths:
+      - 'phase-2-multi-agent-engine/public/matrix-quantum-v7/**'
+      - 'phase-2-multi-agent-engine/test/quantum-v7.test.js'
+      - 'phase-2-multi-agent-engine/test/cockpit-overview.test.js'
+      - 'phase-2-multi-agent-engine/server/cockpit-overview.js'
+      - 'phase-2-multi-agent-engine/server/index.js'
+      - '.github/workflows/quantum-v7-landscape.yml'
+      - 'phase-2-multi-agent-engine/graphics/smoke-v7.py'
+permissions:
+  contents: read
+jobs:
+  landscape:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax and preview safeguards
+        run: |
+          node --check phase-2-multi-agent-engine/public/matrix-quantum-v7/cockpit.mjs
+          node --test phase-2-multi-agent-engine/test/quantum-v7.test.js
+      - name: Existing business regression tests
+        run: |
+          npm install --ignore-scripts
+          npm test
+      - name: Install headless Chromium test runtime
+        run: |
+          python -m venv /tmp/v7-playwright
+          /tmp/v7-playwright/bin/pip install playwright==1.51.0
+          /tmp/v7-playwright/bin/python -m playwright install --with-deps chromium
+      - name: Android landscape and portrait fallback browser smoke
+        run: |
+          PORT=8765 KIRW_OWNER_TOKEN=fixture-only node phase-2-multi-agent-engine/server/index.js >/tmp/quantum-v7-server.log 2>&1 &
+          trap 'kill $! 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/health >/dev/null; then break; fi
+            sleep 1
+          done
+          /tmp/v7-playwright/bin/python phase-2-multi-agent-engine/graphics/smoke-v7.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quantum-v7-landscape-screenshots
+          path: /tmp/quantum-v7/
+          if-no-files-found: warn
+          retention-days: 2
