@@ -4,6 +4,9 @@ on:
     paths:
       - 'phase-2-multi-agent-engine/public/matrix-quantum-v7/**'
       - 'phase-2-multi-agent-engine/test/quantum-v7.test.js'
+      - 'phase-2-multi-agent-engine/test/cockpit-overview.test.js'
+      - 'phase-2-multi-agent-engine/server/cockpit-overview.js'
+      - 'phase-2-multi-agent-engine/server/index.js'
       - '.github/workflows/quantum-v7-landscape.yml'
       - 'phase-2-multi-agent-engine/graphics/smoke-v7.py'
 permissions:
