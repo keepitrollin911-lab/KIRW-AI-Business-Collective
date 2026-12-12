@@ -8,3 +8,10 @@
 
 /* Functional workspace links retain the approved cinematic theme and layout. */
 .workspace-link,.owner-workspace{display:inline-block;margin:5px 3px 4px;padding:6px 9px;color:#d9ffdd;border:1px solid #51dd88;border-radius:5px;text-decoration:none;background:linear-gradient(150deg,#153e1f,#100b25);box-shadow:inset 0 0 9px #3aff6755,0 0 6px #a547ff55;font-size:clamp(9px,.9vw,12px);font-weight:800;letter-spacing:.03em}.workspace-link:hover,.owner-workspace:hover{background:#1c522e;filter:brightness(1.23)}.workspace-link[hidden]{display:none}.modal-actions{flex-wrap:wrap;align-items:center}
+
+/* Crown Edition: static dimensional materials, no extra rendering dependencies. */
+.bubble{background:radial-gradient(ellipse at 30% 17%,#b7ffcb70 0,transparent 22%),radial-gradient(circle at 42% 35%,#24653e,#092c1b 52%,#010705 80%);box-shadow:inset 0 1px 2px #d4ffe0,inset 0 -5px 8px #000b,0 0 8px #36ff6a70,0 3px 3px #000a}
+.bubble:nth-child(3n){background:radial-gradient(ellipse at 30% 17%,#efc8ff80 0,transparent 22%),radial-gradient(circle at 42% 35%,#663b88,#251038 52%,#050208 80%);box-shadow:inset 0 1px 2px #e9caff,inset 0 -5px 8px #000b,0 0 8px #b84cff77,0 3px 3px #000a}
+.core-surface{background:radial-gradient(ellipse at 35% 20%,#79a16c55,transparent 38%),radial-gradient(circle at 50% 45%,#134c28,#03180c 65%,#010805);box-shadow:inset 0 2px 3px #e0ff8d,inset 0 -8px 18px #000b,0 0 13px #3aff58,0 0 2px 3px #ad4eff88}
+.crown-svg{filter:drop-shadow(0 2px 1px #452500) drop-shadow(0 0 5px #ffc226)}
+@media(max-height:500px) and (orientation:landscape){.mini-status>div{flex-wrap:wrap;row-gap:0}.mini-status em{margin-left:auto;white-space:normal;overflow-wrap:anywhere}.bars-list>div{white-space:normal}}
