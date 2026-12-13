@@ -6,7 +6,7 @@ with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)
     for name,width,height in [('galaxy-s20-landscape',915,412),('compact-landscape',740,360),('desktop',1440,900)]:
         page=browser.new_page(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=name!='desktop',has_touch=name!='desktop')
-        page.add_init_script("""() => {
+        page.add_init_script("""(() => {
             const request = window.requestAnimationFrame.bind(window);
             const cancel = window.cancelAnimationFrame.bind(window);
             const pending = new Set();
@@ -29,7 +29,7 @@ with sync_playwright() as p:
                 Object.defineProperty(document, 'hidden', {configurable: true, get: () => hidden});
                 document.dispatchEvent(new Event('visibilitychange'));
             };
-        }""")
+        })();""")
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         response=page.goto(BASE,wait_until='networkidle')
         assert response and response.status==200,(name,response.status if response else None)
@@ -70,6 +70,7 @@ with sync_playwright() as p:
         page.reload(wait_until='networkidle')
         expect(page.locator('#fxToggle')).to_have_text('FX: ON')
         # Verify actual canvas work and frame scheduling, not just the FX label.
+        assert page.evaluate("typeof window.rainProbe") == "function", name + " rain probe did not initialize"
         page.wait_for_function("rainProbe().draws > 0 && rainProbe().pending === 1")
         def stopped():
             page.wait_for_function("rainProbe().pending === 0")
