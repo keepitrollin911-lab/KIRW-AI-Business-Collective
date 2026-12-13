@@ -1,11 +1,12 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
-BASE='http://127.0.0.1:8765/matrix-quantum-v7/'
+ORIGIN='https://127.0.0.1:8766'
+BASE=ORIGIN+'/matrix-quantum-v7/'
 OUT=Path('/tmp/quantum-v7');OUT.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)
     for name,width,height in [('galaxy-s20-landscape',915,412),('compact-landscape',740,360),('desktop',1440,900)]:
-        page=browser.new_page(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=name!='desktop',has_touch=name!='desktop')
+        page=browser.new_page(ignore_https_errors=True,viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=name!='desktop',has_touch=name!='desktop')
         page.add_init_script("""(() => {
             const request = window.requestAnimationFrame.bind(window);
             const cancel = window.cancelAnimationFrame.bind(window);
@@ -58,7 +59,7 @@ with sync_playwright() as p:
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         response=page.goto(BASE,wait_until='networkidle')
         assert response and response.status==200,(name,response.status if response else None)
-        overview=page.request.get('http://127.0.0.1:8765/api/cockpit/overview')
+        overview=page.request.get(ORIGIN+'/api/cockpit/overview')
         assert overview.ok and overview.json()['freeOnly'] is True,name+' backend overview'
         assert overview.json()['externalAiCallsAllowed'] is False
         page.wait_for_function("document.getElementById('liveEngineState')?.textContent==='ONLINE · LOCAL'",timeout=10000)
@@ -140,12 +141,56 @@ with sync_playwright() as p:
         page.locator('#goDismiss').click()
         assert page.locator('#goModal').is_hidden()
         page.remove_listener('request',watch)
-        assert not requests,(name,requests)
+        assert all(method == 'GET' and url in (ORIGIN+'/api/automation/status',ORIGIN+'/api/cockpit/overview') for method,url in requests),(name,requests)
         assert page.evaluate("JSON.stringify(localStorage)")==before
         page.screenshot(path=str(OUT/(name+'.png')),full_page=True,animations='disabled')
+        # Real owner controls against isolated local fixture, never production.
+        page.locator('#go').click(force=True)
+        expect(page.locator('#ownerLogin')).to_be_enabled()
+        expect(page.locator('#ownerGo')).to_be_disabled()
+        expect(page.locator('#ownerPause')).to_be_disabled()
+        # Verify the real Secure __Host cookie over the isolated HTTPS fixture.
+        fixture=page.request.get(ORIGIN+'/api/automation/status',headers={'Authorization':'Bearer fixture-only'})
+        assert fixture.ok,(name,'fixture status HTTP',fixture.status)
+        assert fixture.json().get('workforce',{}).get('totalRoles')==30
+        assert page.request.get(ORIGIN+'/api/automation/status').status==401
+        page.locator('#ownerTokenInput').fill('fixture-only')
+        responses=[]
+        def watch_owner(response):
+            if '/api/automation/' in response.url:
+                responses.append((response.request.method,response.url.split('/api/automation/')[-1],response.status))
+        page.on('response',watch_owner)
+        page.locator('#ownerLogin').click()
+        try:
+            expect(page.locator('#ownerState')).to_contain_text('OWNER VERIFIED',timeout=10000)
+        except AssertionError as exc:
+            # Never print token or cookie values.
+            raise AssertionError((name,'owner sign-in',page.locator('#ownerFeedback').inner_text(),responses,[c['name'] for c in page.context.cookies()],errors)) from exc
+        finally:
+            page.remove_listener('response',watch_owner)
+        assert any(c['name']=='__Host-kirw_owner' and c['secure'] and c['httpOnly'] and c['sameSite']=='Strict' for c in page.context.cookies())
+        page.reload(wait_until='networkidle')
+        page.locator('#go').click(force=True)
+        expect(page.locator('#ownerState')).to_contain_text('OWNER VERIFIED',timeout=10000)
+        expect(page.locator('#ownerGo')).to_be_disabled()
+        page.locator('#ownerTopic').fill('Browser smoke fixture '+name)
+        page.locator('#ownerConfirm').check()
+        expect(page.locator('#ownerGo')).to_be_enabled()
+        page.locator('#ownerGo').click()
+        expect(page.locator('#ownerFeedback')).to_contain_text('Server recorded local run',timeout=15000)
+        expect(page.locator('#ownerState')).to_contain_text('RESUMED')
+        page.locator('#ownerPause').click()
+        expect(page.locator('#ownerFeedback')).to_contain_text('Automation paused',timeout=10000)
+        expect(page.locator('#ownerState')).to_contain_text('PAUSED')
+        page.locator('#ownerLogout').click()
+        expect(page.locator('#ownerFeedback')).to_contain_text('Signed out',timeout=10000)
+        expect(page.locator('#ownerGo')).to_be_disabled()
+        expect(page.locator('#ownerPause')).to_be_disabled()
+        page.locator('#goDismiss').click()
+        assert page.evaluate("JSON.stringify(localStorage)")==before
         assert not errors,(name,errors)
         page.close()
-    page=browser.new_page(viewport={'width':412,'height':915},is_mobile=True,has_touch=True)
+    page=browser.new_page(ignore_https_errors=True,viewport={'width':412,'height':915},is_mobile=True,has_touch=True)
     page.goto(BASE,wait_until='networkidle')
     assert page.locator('.rotate').is_visible()
     page.screenshot(path=str(OUT/'portrait-rotate-prompt.png'))

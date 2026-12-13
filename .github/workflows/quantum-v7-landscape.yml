@@ -36,11 +36,32 @@ jobs:
       - name: Android landscape and portrait fallback browser smoke
         run: |
           PORT=8765 KIRW_OWNER_TOKEN=fixture-only node phase-2-multi-agent-engine/server/index.js >/tmp/quantum-v7-server.log 2>&1 &
-          trap 'kill $! 2>/dev/null || true' EXIT
+          SERVER_PID=$!
+          TMP_TLS=$(mktemp -d)
+          trap 'kill "$SERVER_PID" ${PROXY_PID:-} 2>/dev/null || true; rm -rf "$TMP_TLS"' EXIT
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=localhost \
+            -keyout "$TMP_TLS/key.pem" -out "$TMP_TLS/cert.pem" 2>/dev/null
+          node --input-type=module - "$TMP_TLS" <<'JS' &
+          import http from 'node:http';
+          import https from 'node:https';
+          import {readFileSync} from 'node:fs';
+          const dir = process.argv[2];
+          const tls = {key: readFileSync(dir + '/key.pem'), cert: readFileSync(dir + '/cert.pem')};
+          https.createServer(tls, (req, res) => {
+            const upstream = http.request({host: '127.0.0.1', port: 8765, method: req.method, path: req.url, headers: req.headers}, incoming => {
+              res.writeHead(incoming.statusCode, incoming.headers);
+              incoming.pipe(res);
+            });
+            upstream.on('error', () => {res.writeHead(502); res.end();});
+            req.pipe(upstream);
+          }).listen(8766, '127.0.0.1');
+          JS
+          PROXY_PID=$!
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8765/health >/dev/null; then break; fi
+            if curl -kfsS https://127.0.0.1:8766/health >/dev/null; then break; fi
             sleep 1
           done
+          curl -kfsS https://127.0.0.1:8766/health >/dev/null
           /tmp/v7-playwright/bin/python phase-2-multi-agent-engine/graphics/smoke-v7.py
       - uses: actions/upload-artifact@v4
         if: always()
