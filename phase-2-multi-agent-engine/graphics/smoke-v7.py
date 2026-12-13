@@ -1,5 +1,5 @@
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 BASE='http://127.0.0.1:8765/matrix-quantum-v7/'
 OUT=Path('/tmp/quantum-v7');OUT.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
@@ -31,12 +31,33 @@ with sync_playwright() as p:
         assert page.locator('#platformGrid button').count()==15
         page.locator('#platformPrev').click()
         assert page.locator('#platformGrid button').count()==30
+        page.locator('#settingsTop').click()
+        mode='Performance' if name!='desktop' else 'Balanced'
+        assert page.get_by_role('button',name=mode,exact=True).get_attribute('aria-pressed')=='true'
+        page.get_by_role('button',name='Ultra',exact=True).click()
+        page.reload(wait_until='networkidle')
+        page.locator('#settingsTop').click()
+        assert page.get_by_role('button',name='Ultra',exact=True).get_attribute('aria-pressed')=='true'
+        page.locator('#closeDetail').click()
+        page.emulate_media(reduced_motion='reduce')
+        page.reload(wait_until='networkidle')
+        expect(page.locator('#fxToggle')).to_have_text('FX: OFF')
+        page.emulate_media(reduced_motion='no-preference')
+        page.reload(wait_until='networkidle')
+        expect(page.locator('#fxToggle')).to_have_text('FX: ON')
+        requests=[]
+        watch=lambda request: requests.append((request.method, request.url))
+        page.on('request',watch)
+        before=page.evaluate("JSON.stringify(localStorage)")
         page.locator('#go').click(force=True)
         assert page.locator('#goModal').is_visible()
         page.locator('#goDryRun').click()
         assert 'No jobs started' in page.locator('#goResult').inner_text()
         page.locator('#goDismiss').click()
         assert page.locator('#goModal').is_hidden()
+        page.remove_listener('request',watch)
+        assert not requests,(name,requests)
+        assert page.evaluate("JSON.stringify(localStorage)")==before
         page.screenshot(path=str(OUT/(name+'.png')),full_page=True,animations='disabled')
         assert not errors,(name,errors)
         page.close()

@@ -1,13 +1,12 @@
 // KIRW cinematic dashboard: illustrative catalog and local-only visual interactions.
 // No API calls, purchases, authentication, publishing, financial data reads, or agent execution.
 import {revenueStreams,accounts} from './catalog.mjs';
+import {graphicsProfiles,readGraphicsMode,saveGraphicsMode} from './graphics-preferences.mjs';
 const stage=document.getElementById('stage'),network=document.getElementById('network'),svg=document.getElementById('wires'),grid=document.getElementById('platformGrid');
 const detail=document.getElementById('detail'),goModal=document.getElementById('goModal'),goResult=document.getElementById('goResult');
 const NS='http://www.w3.org/2000/svg',pageSize=30;let pageIndex=0,motionPreference=matchMedia('(prefers-reduced-motion: reduce)'),fxRequested=true,fxEnabled=!motionPreference.matches,raf=0,resizeHandle=0,lastFrame=0,rainColumns=[];
-const graphicsProfiles={Ultra:{ratio:2,interval:33},Balanced:{ratio:1.5,interval:55},Performance:{ratio:1,interval:100}};
-let graphicsMode='Balanced';
-try{const saved=localStorage.getItem('kirw.graphicsMode');if(Object.hasOwn(graphicsProfiles,saved))graphicsMode=saved;else if(matchMedia('(max-height: 500px)').matches)graphicsMode='Performance'}catch{}
-function setGraphicsMode(mode){if(!Object.hasOwn(graphicsProfiles,mode))return;graphicsMode=mode;try{localStorage.setItem('kirw.graphicsMode',mode)}catch{}sizeRain();setFX(fxRequested)}
+let graphicsMode=readGraphicsMode(matchMedia('(max-height: 500px)').matches);
+function setGraphicsMode(mode){if(!Object.hasOwn(graphicsProfiles,mode))return;graphicsMode=mode;saveGraphicsMode(mode);sizeRain();setFX(fxRequested)}
 function setText(id,value){document.getElementById(id).textContent=value}
 function make(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
 function openInfo(title,description,platforms=[]){setText('detailTitle',title);setText('detailText',description);const holder=document.getElementById('detailPlatforms');holder.replaceChildren();for(const p of platforms)holder.append(make('span','tag',p));detail.hidden=false;document.dispatchEvent(new CustomEvent('kirw:detail-open',{detail:{title}}));document.getElementById('closeDetail').focus({preventScroll:true})}
