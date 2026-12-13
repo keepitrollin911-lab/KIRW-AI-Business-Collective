@@ -3,7 +3,7 @@
 import {revenueStreams,accounts} from './catalog.mjs';
 const stage=document.getElementById('stage'),network=document.getElementById('network'),svg=document.getElementById('wires'),grid=document.getElementById('platformGrid');
 const detail=document.getElementById('detail'),goModal=document.getElementById('goModal'),goResult=document.getElementById('goResult');
-const NS='http://www.w3.org/2000/svg',pageSize=30;let pageIndex=0,fxEnabled=!matchMedia('(prefers-reduced-motion: reduce)').matches,raf=0,resizeHandle=0,lastFrame=0,rainColumns=[];
+const NS='http://www.w3.org/2000/svg',pageSize=30;let pageIndex=0,motionPreference=matchMedia('(prefers-reduced-motion: reduce)'),fxEnabled=!motionPreference.matches,raf=0,resizeHandle=0,lastFrame=0,rainColumns=[];
 function setText(id,value){document.getElementById(id).textContent=value}
 function make(tag,cls,text){const el=document.createElement(tag);if(cls)el.className=cls;if(text!==undefined)el.textContent=text;return el}
 function openInfo(title,description,platforms=[]){setText('detailTitle',title);setText('detailText',description);const holder=document.getElementById('detailPlatforms');holder.replaceChildren();for(const p of platforms)holder.append(make('span','tag',p));detail.hidden=false;document.dispatchEvent(new CustomEvent('kirw:detail-open',{detail:{title}}));document.getElementById('closeDetail').focus({preventScroll:true})}
@@ -25,8 +25,9 @@ const go=document.getElementById('go');go.addEventListener('click',()=>{goResult
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){goModal.hidden=true;closeInfo()}});goModal.addEventListener('click',e=>{if(e.target===goModal)goModal.hidden=true});
 const rain=document.getElementById('matrixRain'),ctx=rain.getContext('2d',{alpha:true});let fontSize=14,ratio=1;
 function sizeRain(){ratio=Math.min(devicePixelRatio||1,1.5);rain.width=Math.round(innerWidth*ratio);rain.height=Math.round(innerHeight*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);fontSize=Math.max(10,Math.min(16,innerWidth/90));rainColumns=Array.from({length:Math.ceil(innerWidth/fontSize)},()=>Math.random()*-30)}
-function frame(time){raf=requestAnimationFrame(frame);if(!fxEnabled||document.hidden||time-lastFrame<55)return;lastFrame=time;ctx.fillStyle='rgba(1,7,4,.12)';ctx.fillRect(0,0,innerWidth,innerHeight);ctx.font=fontSize+'px monospace';for(let i=0;i<rainColumns.length;i++){const c=String.fromCharCode(0x30A0+Math.floor(Math.random()*90));ctx.fillStyle=i%5===0?'#c157ff':'#27d96b';ctx.fillText(c,i*fontSize,rainColumns[i]*fontSize);rainColumns[i]+=Math.random()>.95?1.6:.65;if(rainColumns[i]*fontSize>innerHeight&&Math.random()>.97)rainColumns[i]=-Math.random()*20}}
-function setFX(on){fxEnabled=on;document.documentElement.classList.toggle('fx-off',!on);setText('fxToggle','FX: '+(on?'ON':'OFF'));if(!on)ctx.clearRect(0,0,innerWidth,innerHeight)}
+function frame(time){raf=0;if(!fxEnabled||document.hidden||motionPreference.matches)return;raf=requestAnimationFrame(frame);if(time-lastFrame<55)return;lastFrame=time;ctx.fillStyle='rgba(1,7,4,.12)';ctx.fillRect(0,0,innerWidth,innerHeight);ctx.font=fontSize+'px monospace';for(let i=0;i<rainColumns.length;i++){const c=String.fromCharCode(0x30A0+Math.floor(Math.random()*90));ctx.fillStyle=i%5===0?'#c157ff':'#27d96b';ctx.fillText(c,i*fontSize,rainColumns[i]*fontSize);rainColumns[i]+=Math.random()>.95?1.6:.65;if(rainColumns[i]*fontSize>innerHeight&&Math.random()>.97)rainColumns[i]=-Math.random()*20}}
+function setFX(on){fxEnabled=Boolean(on)&&!motionPreference.matches;document.documentElement.classList.toggle('fx-off',!fxEnabled);setText('fxToggle','FX: '+(fxEnabled?'ON':'OFF'));if(!fxEnabled||document.hidden){if(raf)cancelAnimationFrame(raf);raf=0;ctx.clearRect(0,0,innerWidth,innerHeight)}else if(!raf){lastFrame=0;raf=requestAnimationFrame(frame)}}
+motionPreference.addEventListener('change',()=>setFX(fxEnabled));
 document.getElementById('fxToggle').addEventListener('click',()=>setFX(!fxEnabled));
-addEventListener('resize',()=>{clearTimeout(resizeHandle);resizeHandle=setTimeout(()=>{renderRevenue();sizeRain()},120)});document.addEventListener('visibilitychange',()=>{if(document.hidden)ctx.clearRect(0,0,innerWidth,innerHeight)});
-renderPlatforms();renderRevenue();sizeRain();setFX(fxEnabled);if(fxEnabled)raf=requestAnimationFrame(frame);
+addEventListener('resize',()=>{clearTimeout(resizeHandle);resizeHandle=setTimeout(()=>{renderRevenue();sizeRain()},120)});document.addEventListener('visibilitychange',()=>setFX(fxEnabled));
+renderPlatforms();renderRevenue();sizeRain();setFX(fxEnabled);
