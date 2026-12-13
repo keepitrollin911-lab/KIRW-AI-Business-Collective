@@ -21,3 +21,27 @@ test('Owner-approved revenue and platform catalogs can expand without changing c
  assert.ok(revenueStreams.every(s=>typeof s.description==='string'&&s.platforms.length>0));
  assert.match(read('cockpit.mjs'),/import \{revenueStreams,accounts\} from '\.\/catalog\.mjs'/);
 });
+
+test('Graphics preferences use one allowlisted browser setting with safe defaults',async()=>{
+ const {readGraphicsMode,saveGraphicsMode}=await import('../public/matrix-quantum-v7/graphics-preferences.mjs');
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ const values=new Map();
+ try{
+   Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)}});
+   assert.equal(readGraphicsMode(true),'Ultra');
+   assert.equal(readGraphicsMode(false),'Ultra');
+   saveGraphicsMode('Ultra');
+   saveGraphicsMode('some-other-value');
+   assert.deepEqual([...values],[['kirw.graphicsMode','Ultra']]);
+   assert.equal(readGraphicsMode(true),'Ultra');
+   values.set('kirw.graphicsMode','invalid');
+   assert.equal(readGraphicsMode(false),'Ultra');
+   Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('Blocked');}});
+   assert.equal(readGraphicsMode(true),'Ultra');
+   assert.doesNotThrow(()=>saveGraphicsMode('Balanced'));
+ }finally{
+   if(descriptor)Object.defineProperty(globalThis,'localStorage',descriptor);
+   else delete globalThis.localStorage;
+ }
+ assert.doesNotMatch(read('graphics-preferences.mjs'),/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|sessionStorage/);
+});

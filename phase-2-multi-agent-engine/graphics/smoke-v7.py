@@ -1,11 +1,60 @@
 from pathlib import Path
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 BASE='http://127.0.0.1:8765/matrix-quantum-v7/'
 OUT=Path('/tmp/quantum-v7');OUT.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)
     for name,width,height in [('galaxy-s20-landscape',915,412),('compact-landscape',740,360),('desktop',1440,900)]:
         page=browser.new_page(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=name!='desktop',has_touch=name!='desktop')
+        page.add_init_script("""(() => {
+            const request = window.requestAnimationFrame.bind(window);
+            const cancel = window.cancelAnimationFrame.bind(window);
+            const pending = new Set();
+            let draws = 0, peak = 0;
+            window.requestAnimationFrame = callback => {
+                if (callback.name !== 'frame') return request(callback);
+                const id = request(time => { pending.delete(id); callback(time); });
+                pending.add(id);
+                peak = Math.max(peak, pending.size);
+                return id;
+            };
+            window.cancelAnimationFrame = id => { pending.delete(id); cancel(id); };
+            const fill = CanvasRenderingContext2D.prototype.fillText;
+            CanvasRenderingContext2D.prototype.fillText = function(...args) {
+                if (this.canvas.id === 'matrixRain') draws++;
+                return fill.apply(this, args);
+            };
+            // Native media emulation is checked at startup below. Inject a change
+            // event for the live lifecycle path because old headless Chromium
+            // does not consistently notify existing MediaQueryList listeners.
+            const nativeMatchMedia = window.matchMedia.bind(window);
+            const motionQueries = new Set();
+            const nativeMatches = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches').get;
+            let reducedMotion;
+            window.matchMedia = query => {
+                const list = nativeMatchMedia(query);
+                if (query === '(prefers-reduced-motion: reduce)') {
+                    Object.defineProperty(list, 'matches', {
+                        get: () => reducedMotion ?? nativeMatches.call(list)
+                    });
+                    motionQueries.add(list);
+                }
+                return list;
+            };
+            window.testReducedMotion = enabled => {
+                reducedMotion = enabled;
+                for (const list of motionQueries) {
+                    list.dispatchEvent(new MediaQueryListEvent('change', {
+                        matches: enabled, media: list.media
+                    }));
+                }
+            };
+            window.rainProbe = () => ({pending: pending.size, draws, peak});
+            window.testVisibility = hidden => {
+                Object.defineProperty(document, 'hidden', {configurable: true, get: () => hidden});
+                document.dispatchEvent(new Event('visibilitychange'));
+            };
+        })();""")
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         response=page.goto(BASE,wait_until='networkidle')
         assert response and response.status==200,(name,response.status if response else None)
@@ -31,12 +80,68 @@ with sync_playwright() as p:
         assert page.locator('#platformGrid button').count()==15
         page.locator('#platformPrev').click()
         assert page.locator('#platformGrid button').count()==30
+        page.locator('#settingsTop').click()
+        mode='Ultra'
+        assert page.get_by_role('button',name=mode,exact=True).get_attribute('aria-pressed')=='true'
+        page.get_by_role('button',name='Balanced',exact=True).click()
+        page.reload(wait_until='networkidle')
+        page.locator('#settingsTop').click()
+        assert page.get_by_role('button',name='Balanced',exact=True).get_attribute('aria-pressed')=='true'
+        page.locator('#closeDetail').click()
+        page.emulate_media(reduced_motion='reduce')
+        page.reload(wait_until='networkidle')
+        expect(page.locator('#fxToggle')).to_have_text('FX: OFF')
+        page.emulate_media(reduced_motion='no-preference')
+        page.reload(wait_until='networkidle')
+        expect(page.locator('#fxToggle')).to_have_text('FX: ON')
+        # Verify actual canvas work and frame scheduling, not just the FX label.
+        assert page.evaluate("typeof window.rainProbe") == "function", name + " rain probe did not initialize"
+        page.wait_for_function("rainProbe().draws > 0 && rainProbe().pending === 1")
+        def stopped():
+            page.wait_for_function("rainProbe().pending === 0")
+            draws=page.evaluate("rainProbe().draws")
+            page.wait_for_timeout(250)
+            assert page.evaluate("rainProbe().draws")==draws,name+' rain drew while stopped'
+        def running():
+            draws=page.evaluate("rainProbe().draws")
+            page.wait_for_function("previous => rainProbe().draws > previous && rainProbe().pending === 1",arg=draws)
+            assert page.evaluate("rainProbe().peak")==1,name+' duplicate rain loops'
+        for _ in range(3):
+            page.locator('#fxToggle').click()
+            expect(page.locator('#fxToggle')).to_have_text('FX: OFF')
+            stopped()
+            page.locator('#fxToggle').click()
+            running()
+        page.evaluate("testVisibility(true)")
+        stopped()
+        page.evaluate("testVisibility(false)")
+        running()
+        page.evaluate("testReducedMotion(true)")
+        expect(page.locator('#fxToggle')).to_have_text('FX: OFF')
+        stopped()
+        page.evaluate("testReducedMotion(false)")
+        expect(page.locator('#fxToggle')).to_have_text('FX: ON')
+        running()
+        page.locator('#fxToggle').click()
+        page.evaluate("testVisibility(true)")
+        page.evaluate("testVisibility(false)")
+        stopped()
+        page.locator('#fxToggle').click()
+        running()
+        page.evaluate("delete document.hidden")
+        requests=[]
+        watch=lambda request: requests.append((request.method, request.url))
+        page.on('request',watch)
+        before=page.evaluate("JSON.stringify(localStorage)")
         page.locator('#go').click(force=True)
         assert page.locator('#goModal').is_visible()
         page.locator('#goDryRun').click()
         assert 'No jobs started' in page.locator('#goResult').inner_text()
         page.locator('#goDismiss').click()
         assert page.locator('#goModal').is_hidden()
+        page.remove_listener('request',watch)
+        assert not requests,(name,requests)
+        assert page.evaluate("JSON.stringify(localStorage)")==before
         page.screenshot(path=str(OUT/(name+'.png')),full_page=True,animations='disabled')
         assert not errors,(name,errors)
         page.close()
