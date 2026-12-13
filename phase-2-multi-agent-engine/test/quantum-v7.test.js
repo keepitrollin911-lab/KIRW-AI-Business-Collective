@@ -45,3 +45,27 @@ test('Graphics preferences use one allowlisted browser setting with safe default
  }
  assert.doesNotMatch(read('graphics-preferences.mjs'),/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|sessionStorage/);
 });
+
+
+test('Crown owner bridge uses allowlisted same-origin routes and session write guard',async()=>{
+ const {createOwnerClient}=await import('../public/matrix-quantum-v7/cockpit-owner.mjs');
+ const calls=[];const api=createOwnerClient(async(url,options)=>{calls.push({url,...options});return {ok:true,json:async()=>({ok:true})}});
+ await api('status');await api('login',{token:'test-only'});await api('go',{body:{key:'test-key',confirmLocal:true,topic:'test'}});await api('pause',{body:{paused:true}});await api('logout');
+ assert.deepEqual(calls.map(c=>[c.method,c.url]),[['GET','/api/automation/status'],['POST','/api/automation/session'],['POST','/api/automation/master-go'],['POST','/api/automation/pause'],['DELETE','/api/automation/session']]);
+ assert.ok(calls.every(c=>c.credentials==='same-origin'&&c.cache==='no-store'&&c.redirect==='error'));
+ assert.equal(calls[1].headers.Authorization,'Bearer test-only');
+ assert.ok(calls.filter((c,i)=>i!==1).every(c=>!c.headers.Authorization));
+ assert.ok(calls.slice(1).every(c=>c.headers['X-KIRW-Session']==='1'));
+ assert.deepEqual(JSON.parse(calls[2].body),{key:'test-key',confirmLocal:true,topic:'test'});
+ await assert.rejects(api('unknown'));assert.equal(calls.length,5);
+ const denied=createOwnerClient(async()=>({ok:false,status:401}));
+ await assert.rejects(denied('status'),e=>e.status===401);
+});
+test('Owner cockpit reports configured roles, retained data and fails closed on malformed status',async()=>{
+ const {ownerSnapshot}=await import('../public/matrix-quantum-v7/cockpit-owner.mjs');
+ const d={paused:true,runs:[],workforce:{totalRoles:30},integrationCommand:{master:{enabledCount:15,canRunLocal:true}},divisions:Array(15).fill({}),externalActionsEnabled:false,persistence:'memory-only'};
+ assert.deepEqual(ownerSnapshot(d),{paused:true,roles:30,enabled:15,total:15,runs:0,tasks:null,persistence:'memory-only',canGo:true});
+ assert.throws(()=>ownerSnapshot({}));assert.throws(()=>ownerSnapshot({...d,externalActionsEnabled:true}));
+ const html=read('index.html');for(const id of ['ownerLoginForm','ownerGo','ownerPause','ownerConfirm','ownerState','ownerLogout'])assert.ok(html.includes('id="'+id+'"'));
+ assert.match(html,/id="ownerGo" type="button" disabled/);assert.match(html,/id="ownerPause" type="button" disabled/);
+});
