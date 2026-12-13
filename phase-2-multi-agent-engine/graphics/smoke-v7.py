@@ -32,12 +32,12 @@ with sync_playwright() as p:
         page.locator('#platformPrev').click()
         assert page.locator('#platformGrid button').count()==30
         page.locator('#settingsTop').click()
-        mode='Performance' if name!='desktop' else 'Balanced'
+        mode='Ultra'
         assert page.get_by_role('button',name=mode,exact=True).get_attribute('aria-pressed')=='true'
-        page.get_by_role('button',name='Ultra',exact=True).click()
+        page.get_by_role('button',name='Balanced',exact=True).click()
         page.reload(wait_until='networkidle')
         page.locator('#settingsTop').click()
-        assert page.get_by_role('button',name='Ultra',exact=True).get_attribute('aria-pressed')=='true'
+        assert page.get_by_role('button',name='Balanced',exact=True).get_attribute('aria-pressed')=='true'
         page.locator('#closeDetail').click()
         page.emulate_media(reduced_motion='reduce')
         page.reload(wait_until='networkidle')
