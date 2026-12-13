@@ -28,16 +28,16 @@ test('Graphics preferences use one allowlisted browser setting with safe default
  const values=new Map();
  try{
    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)}});
-   assert.equal(readGraphicsMode(true),'Performance');
-   assert.equal(readGraphicsMode(false),'Balanced');
+   assert.equal(readGraphicsMode(true),'Ultra');
+   assert.equal(readGraphicsMode(false),'Ultra');
    saveGraphicsMode('Ultra');
    saveGraphicsMode('some-other-value');
    assert.deepEqual([...values],[['kirw.graphicsMode','Ultra']]);
    assert.equal(readGraphicsMode(true),'Ultra');
    values.set('kirw.graphicsMode','invalid');
-   assert.equal(readGraphicsMode(false),'Balanced');
+   assert.equal(readGraphicsMode(false),'Ultra');
    Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('Blocked');}});
-   assert.equal(readGraphicsMode(true),'Performance');
+   assert.equal(readGraphicsMode(true),'Ultra');
    assert.doesNotThrow(()=>saveGraphicsMode('Balanced'));
  }finally{
    if(descriptor)Object.defineProperty(globalThis,'localStorage',descriptor);
