@@ -24,6 +24,31 @@ with sync_playwright() as p:
                 if (this.canvas.id === 'matrixRain') draws++;
                 return fill.apply(this, args);
             };
+            // Native media emulation is checked at startup below. Inject a change
+            // event for the live lifecycle path because old headless Chromium
+            // does not consistently notify existing MediaQueryList listeners.
+            const nativeMatchMedia = window.matchMedia.bind(window);
+            const motionQueries = new Set();
+            const nativeMatches = Object.getOwnPropertyDescriptor(MediaQueryList.prototype, 'matches').get;
+            let reducedMotion;
+            window.matchMedia = query => {
+                const list = nativeMatchMedia(query);
+                if (query === '(prefers-reduced-motion: reduce)') {
+                    Object.defineProperty(list, 'matches', {
+                        get: () => reducedMotion ?? nativeMatches.call(list)
+                    });
+                    motionQueries.add(list);
+                }
+                return list;
+            };
+            window.testReducedMotion = enabled => {
+                reducedMotion = enabled;
+                for (const list of motionQueries) {
+                    list.dispatchEvent(new MediaQueryListEvent('change', {
+                        matches: enabled, media: list.media
+                    }));
+                }
+            };
             window.rainProbe = () => ({pending: pending.size, draws, peak});
             window.testVisibility = hidden => {
                 Object.defineProperty(document, 'hidden', {configurable: true, get: () => hidden});
@@ -91,10 +116,10 @@ with sync_playwright() as p:
         stopped()
         page.evaluate("testVisibility(false)")
         running()
-        page.emulate_media(reduced_motion='reduce')
+        page.evaluate("testReducedMotion(true)")
         expect(page.locator('#fxToggle')).to_have_text('FX: OFF')
         stopped()
-        page.emulate_media(reduced_motion='no-preference')
+        page.evaluate("testReducedMotion(false)")
         expect(page.locator('#fxToggle')).to_have_text('FX: ON')
         running()
         page.locator('#fxToggle').click()
