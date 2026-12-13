@@ -1,11 +1,12 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
-BASE='http://localhost:8765/matrix-quantum-v7/'
+ORIGIN='https://127.0.0.1:8766'
+BASE=ORIGIN+'/matrix-quantum-v7/'
 OUT=Path('/tmp/quantum-v7');OUT.mkdir(parents=True,exist_ok=True)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)
     for name,width,height in [('galaxy-s20-landscape',915,412),('compact-landscape',740,360),('desktop',1440,900)]:
-        page=browser.new_page(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=name!='desktop',has_touch=name!='desktop')
+        page=browser.new_page(ignore_https_errors=True,viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=name!='desktop',has_touch=name!='desktop')
         page.add_init_script("""(() => {
             const request = window.requestAnimationFrame.bind(window);
             const cancel = window.cancelAnimationFrame.bind(window);
@@ -58,7 +59,7 @@ with sync_playwright() as p:
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         response=page.goto(BASE,wait_until='networkidle')
         assert response and response.status==200,(name,response.status if response else None)
-        overview=page.request.get('http://localhost:8765/api/cockpit/overview')
+        overview=page.request.get(ORIGIN+'/api/cockpit/overview')
         assert overview.ok and overview.json()['freeOnly'] is True,name+' backend overview'
         assert overview.json()['externalAiCallsAllowed'] is False
         page.wait_for_function("document.getElementById('liveEngineState')?.textContent==='ONLINE · LOCAL'",timeout=10000)
@@ -140,7 +141,7 @@ with sync_playwright() as p:
         page.locator('#goDismiss').click()
         assert page.locator('#goModal').is_hidden()
         page.remove_listener('request',watch)
-        assert all(method == 'GET' and url in ('http://localhost:8765/api/automation/status','http://localhost:8765/api/cockpit/overview') for method,url in requests),(name,requests)
+        assert all(method == 'GET' and url in (ORIGIN+'/api/automation/status',ORIGIN+'/api/cockpit/overview') for method,url in requests),(name,requests)
         assert page.evaluate("JSON.stringify(localStorage)")==before
         page.screenshot(path=str(OUT/(name+'.png')),full_page=True,animations='disabled')
         # Real owner controls against isolated local fixture, never production.
@@ -148,12 +149,11 @@ with sync_playwright() as p:
         expect(page.locator('#ownerLogin')).to_be_enabled()
         expect(page.locator('#ownerGo')).to_be_disabled()
         expect(page.locator('#ownerPause')).to_be_disabled()
-        # The Secure __Host cookie must remain protected; Chromium recognizes localhost
-        # as a trustworthy loopback test origin. Verify backend and browser separately.
-        fixture=page.request.get('http://localhost:8765/api/automation/status',headers={'Authorization':'Bearer fixture-only'})
+        # Verify the real Secure __Host cookie over the isolated HTTPS fixture.
+        fixture=page.request.get(ORIGIN+'/api/automation/status',headers={'Authorization':'Bearer fixture-only'})
         assert fixture.ok,(name,'fixture status HTTP',fixture.status)
         assert fixture.json().get('workforce',{}).get('totalRoles')==30
-        assert page.request.get('http://localhost:8765/api/automation/status').status==401
+        assert page.request.get(ORIGIN+'/api/automation/status').status==401
         page.locator('#ownerTokenInput').fill('fixture-only')
         responses=[]
         def watch_owner(response):
@@ -190,7 +190,7 @@ with sync_playwright() as p:
         assert page.evaluate("JSON.stringify(localStorage)")==before
         assert not errors,(name,errors)
         page.close()
-    page=browser.new_page(viewport={'width':412,'height':915},is_mobile=True,has_touch=True)
+    page=browser.new_page(ignore_https_errors=True,viewport={'width':412,'height':915},is_mobile=True,has_touch=True)
     page.goto(BASE,wait_until='networkidle')
     assert page.locator('.rotate').is_visible()
     page.screenshot(path=str(OUT/'portrait-rotate-prompt.png'))
