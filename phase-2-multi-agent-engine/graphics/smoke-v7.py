@@ -6,6 +6,30 @@ with sync_playwright() as p:
     browser=p.chromium.launch(headless=True)
     for name,width,height in [('galaxy-s20-landscape',915,412),('compact-landscape',740,360),('desktop',1440,900)]:
         page=browser.new_page(viewport={'width':width,'height':height},device_scale_factor=1,is_mobile=name!='desktop',has_touch=name!='desktop')
+        page.add_init_script("""() => {
+            const request = window.requestAnimationFrame.bind(window);
+            const cancel = window.cancelAnimationFrame.bind(window);
+            const pending = new Set();
+            let draws = 0, peak = 0;
+            window.requestAnimationFrame = callback => {
+                if (callback.name !== 'frame') return request(callback);
+                const id = request(time => { pending.delete(id); callback(time); });
+                pending.add(id);
+                peak = Math.max(peak, pending.size);
+                return id;
+            };
+            window.cancelAnimationFrame = id => { pending.delete(id); cancel(id); };
+            const fill = CanvasRenderingContext2D.prototype.fillText;
+            CanvasRenderingContext2D.prototype.fillText = function(...args) {
+                if (this.canvas.id === 'matrixRain') draws++;
+                return fill.apply(this, args);
+            };
+            window.rainProbe = () => ({pending: pending.size, draws, peak});
+            window.testVisibility = hidden => {
+                Object.defineProperty(document, 'hidden', {configurable: true, get: () => hidden});
+                document.dispatchEvent(new Event('visibilitychange'));
+            };
+        }""")
         errors=[];page.on('pageerror',lambda error:errors.append(str(error)))
         response=page.goto(BASE,wait_until='networkidle')
         assert response and response.status==200,(name,response.status if response else None)
@@ -45,6 +69,40 @@ with sync_playwright() as p:
         page.emulate_media(reduced_motion='no-preference')
         page.reload(wait_until='networkidle')
         expect(page.locator('#fxToggle')).to_have_text('FX: ON')
+        # Verify actual canvas work and frame scheduling, not just the FX label.
+        page.wait_for_function("rainProbe().draws > 0 && rainProbe().pending === 1")
+        def stopped():
+            page.wait_for_function("rainProbe().pending === 0")
+            draws=page.evaluate("rainProbe().draws")
+            page.wait_for_timeout(250)
+            assert page.evaluate("rainProbe().draws")==draws,name+' rain drew while stopped'
+        def running():
+            draws=page.evaluate("rainProbe().draws")
+            page.wait_for_function("previous => rainProbe().draws > previous && rainProbe().pending === 1",arg=draws)
+            assert page.evaluate("rainProbe().peak")==1,name+' duplicate rain loops'
+        for _ in range(3):
+            page.locator('#fxToggle').click()
+            expect(page.locator('#fxToggle')).to_have_text('FX: OFF')
+            stopped()
+            page.locator('#fxToggle').click()
+            running()
+        page.evaluate("testVisibility(true)")
+        stopped()
+        page.evaluate("testVisibility(false)")
+        running()
+        page.emulate_media(reduced_motion='reduce')
+        expect(page.locator('#fxToggle')).to_have_text('FX: OFF')
+        stopped()
+        page.emulate_media(reduced_motion='no-preference')
+        expect(page.locator('#fxToggle')).to_have_text('FX: ON')
+        running()
+        page.locator('#fxToggle').click()
+        page.evaluate("testVisibility(true)")
+        page.evaluate("testVisibility(false)")
+        stopped()
+        page.locator('#fxToggle').click()
+        running()
+        page.evaluate("delete document.hidden")
         requests=[]
         watch=lambda request: requests.append((request.method, request.url))
         page.on('request',watch)
