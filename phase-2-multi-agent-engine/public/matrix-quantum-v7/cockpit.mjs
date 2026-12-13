@@ -29,5 +29,5 @@ function frame(time){raf=0;if(!ctx||!fxEnabled||document.hidden||motionPreferenc
 function setFX(on){fxRequested=Boolean(on);fxEnabled=fxRequested&&!motionPreference.matches;document.documentElement.classList.toggle('fx-off',!fxEnabled);setText('fxToggle','FX: '+(fxEnabled?'ON':'OFF'));if(!fxEnabled||document.hidden){if(raf)cancelAnimationFrame(raf);raf=0;ctx?.clearRect(0,0,innerWidth,innerHeight)}else if(ctx&&!raf){lastFrame=0;raf=requestAnimationFrame(frame)}}
 motionPreference.addEventListener('change',()=>setFX(fxRequested));
 document.getElementById('fxToggle').addEventListener('click',()=>setFX(!fxRequested));
-addEventListener('resize',()=>{clearTimeout(resizeHandle);resizeHandle=setTimeout(()=>{renderRevenue();sizeRain()},120)});document.addEventListener('visibilitychange',()=>setFX(fxEnabled));
+addEventListener('resize',()=>{clearTimeout(resizeHandle);resizeHandle=setTimeout(()=>{renderRevenue();sizeRain()},120)});document.addEventListener('visibilitychange',()=>setFX(fxRequested));
 renderPlatforms();renderRevenue();sizeRain();setFX(fxRequested);
