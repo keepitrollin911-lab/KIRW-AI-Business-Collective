@@ -204,6 +204,13 @@ with sync_playwright() as p:
             page.locator('#buyer').click()
         assert download.value.suggested_filename=='KIRW-buyer.zip'
 
+        page.locator('#revoke').click()
+        expect(page.locator('#buyer')).to_be_disabled()
+        page.locator('#refresh').click()
+        expect(page.locator('#title')).to_have_text(topic)
+        expect(page.locator('#buyer')).to_be_disabled()
+
+
         page.get_by_role('link',name='Crown Command Center').click()
         page.locator('#go').click(force=True)
         expect(page.locator('#ownerState')).to_contain_text('OWNER VERIFIED')
