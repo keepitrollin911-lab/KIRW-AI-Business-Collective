@@ -123,7 +123,14 @@ $("disconnect").onclick = () => act(async () => {
   clearAccess();
   msg("Signed out on this browser.");
 });
-$("refresh").onclick = () => act(refresh);
+$("refresh").onclick = () => act(async () => {
+  const selected = current;
+  clear();
+  await refresh();
+  if (selected) {
+    show(await api(productPath(selected)));
+  }
+});
 $("create").onclick = () => act(async () => {
   show(await api("/create", {
     scope: $("scope").value,
