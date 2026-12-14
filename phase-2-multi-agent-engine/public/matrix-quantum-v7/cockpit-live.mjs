@@ -7,7 +7,7 @@ const workspaceRoutes=Object.freeze({
   "Platforms":"/automation/","Analytics":"/matrix-next/","Automation":"/automation/",
   "Growth":"/gold-rush/","Accounts":"/automation/","Tools":"/automation/",
   "Workflow":"/automation/","More":"/matrix-next/",
-  "E-Commerce":"/automation/","SEO":"/gold-rush/","Digital Products":"/automation/",
+  "E-Commerce":"/automation/","SEO":"/gold-rush/","Digital Products":"/factory/",
   "Affiliate Marketing":"/gold-rush/","Dropshipping":"/automation/",
   "Content Creation":"/content","Faceless Channels":"/content",
   "Video Clipping":"/content","AI Automation":"/automation/","Print on Demand":"/automation/",
@@ -17,9 +17,9 @@ const workspaceRoutes=Object.freeze({
   "Online Courses":"/automation/","AI Music":"/automation/",
   "Stock Media":"/automation/","Freelancing":"/gold-rush/",
   "AI Services":"/automation/","Subscriptions":"/automation/",
-  "E-Books & KDP":"/automation/","Prompt Marketplace":"/automation/"
+  "E-Books & KDP":"/automation/","Prompt Marketplace":"/factory/"
 });
-const allowedPaths=new Set(["/matrix-next/","/automation/","/content","/gold-rush/"]);
+const allowedPaths=new Set(["/matrix-next/","/automation/","/content","/gold-rush/","/factory/"]);
 function set(id,value){const el=document.getElementById(id);if(el)el.textContent=value}
 function routeFor(title){return workspaceRoutes[title]||null}
 document.addEventListener("kirw:detail-open",event=>{
@@ -27,7 +27,7 @@ document.addEventListener("kirw:detail-open",event=>{
   const target=document.getElementById("detailWorkspace");
   if(!target)return;
   const route=typeof title==="string"?routeFor(title):null;
-  if(route&&allowedPaths.has(route)){target.href=route;target.hidden=false}
+  if(route&&allowedPaths.has(route)){target.href=route;target.textContent=route==="/factory/"?"OPEN PRODUCT FACTORY ↗":"OPEN EXISTING WORKSPACE ↗";target.hidden=false}
   else target.hidden=true;
 });
 async function getOverview(){

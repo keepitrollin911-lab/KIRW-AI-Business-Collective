@@ -179,6 +179,34 @@ with sync_playwright() as p:
         page.locator('#ownerGo').click()
         expect(page.locator('#ownerFeedback')).to_contain_text('Server recorded local run',timeout=15000)
         expect(page.locator('#ownerState')).to_contain_text('RESUMED')
+        page.locator('#goDismiss').click()
+        page.get_by_role('button',name='Digital Products revenue stream details').click(force=True)
+        expect(page.locator('#detailWorkspace')).to_have_attribute('href','/factory/')
+        page.locator('#detailWorkspace').click()
+        expect(page.locator('#message')).to_have_text('Local factory ready')
+        expect(page.locator('#signIn')).to_be_hidden()
+        expect(page.locator('#catalog')).to_contain_text('Browser smoke fixture '+name)
+
+        # A session can create and review local product files, and the write guard still applies.
+        assert page.request.post(ORIGIN+'/api/automation/factory/create',data={
+            'scope':'digital','topic':'Missing session header','key':'missing-session-header',
+            'confirmLocal':True
+        }).status==401
+        topic='Factory handoff '+name
+        page.locator('#topic').fill(topic)
+        page.locator('#create').click()
+        expect(page.locator('#title')).to_have_text(topic)
+        expect(page.locator('#buyer')).to_be_disabled()
+        page.locator('#review').check()
+        page.locator('#approve').click()
+        expect(page.locator('#buyer')).to_be_enabled()
+        with page.expect_download() as download:
+            page.locator('#buyer').click()
+        assert download.value.suggested_filename=='KIRW-buyer.zip'
+
+        page.get_by_role('link',name='Crown Command Center').click()
+        page.locator('#go').click(force=True)
+        expect(page.locator('#ownerState')).to_contain_text('OWNER VERIFIED')
         page.locator('#ownerPause').click()
         expect(page.locator('#ownerFeedback')).to_contain_text('Automation paused',timeout=10000)
         expect(page.locator('#ownerState')).to_contain_text('PAUSED')
@@ -187,6 +215,19 @@ with sync_playwright() as p:
         expect(page.locator('#ownerGo')).to_be_disabled()
         expect(page.locator('#ownerPause')).to_be_disabled()
         page.locator('#goDismiss').click()
+        page.goto(ORIGIN+'/factory/')
+        expect(page.locator('#signIn')).to_be_visible()
+        expect(page.locator('#catalog')).to_be_empty()
+        expect(page.locator('#create')).to_be_disabled()
+        page.locator('#token').fill('fixture-only')
+        page.locator('#connect').click()
+        expect(page.locator('#message')).to_have_text('Master paused')
+        expect(page.locator('#catalog')).to_contain_text(topic)
+        expect(page.locator('#create')).to_be_disabled()
+        page.locator('#disconnect').click()
+        expect(page.locator('#message')).to_have_text('Signed out on this browser.')
+        expect(page.locator('#catalog')).to_be_empty()
+        assert page.request.get(ORIGIN+'/api/automation/factory').status==401
         assert page.evaluate("JSON.stringify(localStorage)")==before
         assert not errors,(name,errors)
         page.close()

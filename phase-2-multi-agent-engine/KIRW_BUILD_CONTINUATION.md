@@ -1,5 +1,5 @@
 # KIRW — Continuous Implementation Plan
-_Last revised 2026-12-11. Maintainers should verify current CI and deployments rather than trusting this dated status._
+_Last revised 2026-12-14. Verify the deployed commit and current CI before reporting production status._
 
 ## Immutable visual baseline
 Use the owner-approved master screenshot in ChatGPT Library `/KIRW Approved Command Center Design/KIRW_AI_Business_Collective_Approved_Master_Visual.png` and `public/matrix-quantum-v7/APPROVED_VISUAL_BASELINE.md`.
@@ -10,7 +10,8 @@ Do not redesign the layout, add a humanoid robot or chair, replace the gold crow
 - Existing owner automation controls `/automation/`, content plans `/content`, opportunity workspace `/gold-rush`, and Matrix production commander `/matrix-next/`.
 - Cinematic cockpit preview `/matrix-quantum-v7/` and convenient redirect `/command`. Revenue and account catalog is now data-driven in `catalog.mjs`.
 - Public sanitized read-only `GET /api/cockpit/overview`: registered agents, stored job counts, owner workspace routes, zero-spend safety flags. **Never** expose private job content, credentials or account data through this API.
-- Android landscape PWA manifest and crown SVG icon. Responsive Chromium smoke verifies 915×412 and 740×360, desktop, portrait fallback, UI interactions and GO demo.
+- Android landscape PWA manifest and crown SVG icon. Responsive Chromium smoke covers 915×412 and 740×360, desktop, portrait fallback, UI interactions and GO demo.
+- Crown GO supports owner sign-in, local execution and emergency pause. Digital Products and Prompt Marketplace open Product Factory, which shares the secure owner session and can also sign in directly. Browser coverage exercises local drafts, exact-product review, buyer ZIP download and sign-out. Payhip upload remains manual.
 
 ## Work in order; keep each PR small and independently testable
 1. **Approved-cockpit release gate:** Ensure `PR #76` tests pass and preview route works; confirm Render deploy commit equals merged main. Do not claim deployment from a GitHub merge alone.
@@ -25,7 +26,7 @@ Do not redesign the layout, add a humanoid robot or chair, replace the gold crow
 ## Safety and no-cost policy
 - Budget $0: no new paid services, subscriptions, ad buys, domains, deployments on paid plans or external billable AI calls.
 - User authorized routine code/test improvements, not unbounded spending, autonomous posting, purchases or granting third-party permissions.
-- GO may run free local previews only until authenticated backend execution and explicit per-action approval are implemented.
+- GO can execute free local drafts after owner sign-in and explicit confirmation. The visual demo starts no jobs.
 - Never state that business engines are generating income or that providers are linked without current supporting evidence.
 - Never erase, overwrite or disable current working production business functionality.
 - If blocked by OAuth, credentials, real owner account creation or purchases, leave the integration safely disabled and mark the blocker transparently.
