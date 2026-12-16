@@ -7,10 +7,33 @@ export function ownerSnapshot(data){
 }
 function mount(){
   const $=id=>document.getElementById(id),api=createOwnerClient();
-  let snapshot=null,busy=false,pending=null;
+  let snapshot=null,busy=false,pending=null,planCount=null;
+  function clearPrivate(){
+    snapshot=null;
+    planCount=null;
+    pending=null;
+    $("ownerTopic").value="";
+    $("ownerConfirm").checked=false;
+    $("ownerTokenInput").value="";
+    say("");
+    render();
+  }
+  window.addEventListener("pagehide",clearPrivate);
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden){
+      snapshot=null;
+      $("ownerTokenInput").value="";
+      $("ownerConfirm").checked=false;
+      render();
+    }
+  });
   const say=message=>{$("ownerFeedback").textContent=message};
   function render(){
     const s=snapshot;
+    $("opMode").textContent=s?(s.paused?"PAUSED":"RESUMED"):"SIGN IN";
+    $("opRuns").textContent=s?String(s.runs):"—";
+    $("opPlans").textContent=s?String(planCount??"—"):"—";
+    $("opStorage").textContent=s?(s.persistence==="postgres"?"DATABASE":"TEMPORARY"):"—";
     $("ownerState").textContent=s?`OWNER VERIFIED · ${s.paused?"PAUSED":"RESUMED"} · ${s.roles} CONFIGURED ROLES · ${s.enabled}/${s.total??"?"} ENABLED DIVISIONS · ${s.runs} RETAINED RUNS · ${s.tasks??"—"} LATEST RECORDED TASKS · ${s.persistence==="postgres"?"DATABASE MODE":"TEMPORARY STORAGE / BACK UP"}`:"OWNER STATUS UNVERIFIED";
     $("ownerLogin").disabled=busy||!!s;
     $("ownerTokenInput").disabled=busy||!!s;
@@ -21,7 +44,7 @@ function mount(){
     $("ownerTopic").disabled=busy||!!pending;
     $("ownerConfirm").disabled=busy;
   }
-  async function refresh(){snapshot=ownerSnapshot(await api("status"));render();}
+  async function refresh(){const data=await api("status");snapshot=ownerSnapshot(data);planCount=data.schedules?.length;render();}
   async function act(fn){
     if(busy)return;busy=true;render();
     try{await fn();}catch(e){snapshot=null;say((e.status===401?"Sign in with your owner token.":e.message)+ (pending?" Execution outcome may be uncertain; refresh, then retry the same request key.":""));}finally{busy=false;render();}
@@ -29,7 +52,7 @@ function mount(){
   $("go").addEventListener("click",()=>act(async()=>{say("Checking owner session…");await refresh();say("Owner session verified.");}));
   $("ownerRefresh").addEventListener("click",()=>act(async()=>{await refresh();say("Owner status refreshed.");}));
   $("ownerLoginForm").addEventListener("submit",e=>{e.preventDefault();const token=$("ownerTokenInput").value.trim();$("ownerTokenInput").value="";if(!token)return;act(async()=>{await api("login",{token});await refresh();say("Secure owner session verified.");});});
-  $("ownerLogout").addEventListener("click",()=>act(async()=>{await api("logout");snapshot=null;$("ownerConfirm").checked=false;say("Signed out on this browser. Existing automation is not paused.");}));
+  $("ownerLogout").addEventListener("click",()=>act(async()=>{await api("logout");clearPrivate();$("ownerConfirm").checked=false;say("Signed out on this browser. Existing automation is not paused.");}));
   $("ownerConfirm").addEventListener("change",render);
   $("ownerGo").addEventListener("click",()=>{if(!snapshot?.canGo||!$("ownerConfirm").checked||busy)return;act(async()=>{
     if(!pending)pending={key:globalThis.crypto.randomUUID(),topic:$("ownerTopic").value.trim(),confirmLocal:true};

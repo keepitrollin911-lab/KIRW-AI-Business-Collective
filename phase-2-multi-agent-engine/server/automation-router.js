@@ -12,7 +12,7 @@ import {makeBackup} from "./automation-backup.js";
 import express from "express";
 import {reviseFactory,factoryCatalog,factoryProduct,reviewFactory,factoryListing,factoryArchive} from "./automation-factory.js";
 import crypto from "node:crypto";
-import {addSchedule,toggleSchedule,deleteSchedule,pause,execute,tick,status} from "./automation-core.js";
+import {editSchedule,addSchedule,toggleSchedule,deleteSchedule,pause,execute,tick,status} from "./automation-core.js";
 import {createAutomationStore} from "./automation-store.js";
 import {claimEnrichment,finishEnrichment,enrich} from "./automation-orchestration.js";
 import {poster,captions,soundtrack,renderPreview} from "./automation-production.js";
@@ -111,6 +111,7 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  pause(s,false);const {outputs,...result}=execute(s,{scope:"all",topic,key});if(req.body.enableImprovement===true)configureImprovement(s,{enabled:true,confirmLocal:true});return result;}));
  router.post("/pause",wrap((s,req)=>{pause(s,req.body?.paused);return status(s,store.mode)}));
  router.post("/schedules",wrap((s,req)=>addSchedule(s,req.body||{})));
+ router.put("/schedules/:id",wrap((s,req)=>editSchedule(s,req.params.id,req.body)));
  router.patch("/schedules/:id",wrap((s,req)=>toggleSchedule(s,req.params.id,req.body?.enabled)));
  router.delete("/schedules/:id",wrap((s,req)=>{deleteSchedule(s,req.params.id);return {ok:true}}));
  router.post("/run",wrap((s,req)=>{const {outputs,...result}=execute(s,req.body||{});return result;}));

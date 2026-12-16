@@ -157,3 +157,6 @@
 .bubble {width:clamp(23px,6cqw,120px);padding:1px;font-size:clamp(4px,1.04cqw,21px)}
 .bubble .symbol {font-size:clamp(8px,2.15cqw,42px)}
 .bubble .name {overflow-wrap:normal;text-wrap:balance;max-width:100%}
+.rotate {overflow:auto;justify-content:safe center}
+#ownerSummary {width:100%;margin-top:4px}
+#ownerSummary em {color:#ffdc90}

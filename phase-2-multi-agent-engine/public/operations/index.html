@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Owner operations · KIRW Crown</title>
+<link rel="stylesheet" href="operations.css">
+<script type="module" src="operations.mjs"></script>
+</head>
+<body>
+<header><a href="/matrix-quantum-v7/">♛ KIRW · CROWN</a><a href="/backup/">Backup ↗</a></header>
+<main>
+<h1>Owner operations</h1>
+<p id="notice" role="status">Checking owner session…</p>
+<form id="login" hidden><label>Owner token<input id="token" type="password" required autocomplete="off"></label><button>Sign in</button></form>
+<div id="workspace" hidden>
+<nav><a href="/factory/">Product Factory</a><a href="/content">Content</a><a href="#plans">Daily plans</a><a href="#activity">History</a><a href="#reports">Reports</a><a href="#accounts">Accounts</a></nav>
+<section>
+<div class="row"><h2 id="mode"></h2><button id="pause"></button></div>
+<p id="storage"></p><p id="scheduler"></p>
+<div class="row"><button id="refresh">Refresh</button><button id="logout">Sign out</button></div>
+</section>
+<section id="plans">
+<h2 id="heading">Local drafts</h2>
+<p>Runs create local drafts only. No publishing, customer messages or purchases.</p>
+<form id="plan">
+<label>Division<select id="scope" required></select></label>
+<label>Topic<input id="topic" maxlength="100" required placeholder="e.g. Weekend meal planner"></label>
+<div class="row"><button type="button" class="gold" id="run">Run once</button><button id="save">Schedule daily</button><button type="button" id="cancel" hidden>Cancel edit</button></div>
+</form>
+<p id="hint">New plans start in 24 hours and repeat every 24 hours. Times appear in your local timezone.</p>
+<p id="feedback" role="status"></p>
+<h3>Daily plans</h3><div id="list"></div>
+</section>
+<section id="activity"><h2>Recent runs</h2><div id="runs"></div><details><summary>Activity log</summary><div id="audit"></div></details></section>
+<section id="reports"><h2>Payhip notifications</h2><p id="intake"></p><div id="totals"></div><p>Based on retained notifications only. Payouts, fees and profit remain unverified.</p></section>
+<section id="accounts"><h2>Account setup</h2><p>Configuration does not prove a connection. Set provider secrets privately on the server. No account sync runs from this page.</p><div id="services"></div><a href="/automation/">Advanced automation and provider checks ↗</a></section>
+</div>
+</main>
+</body></html>

@@ -61,3 +61,21 @@ export function tick(s,now=Date.now()){
 export function status(s,persistence){
  return {workforce:workforceStatus(s),paused:s.paused,persistence,externalActionsEnabled:false,subscriptionsEnabled:false,startupBudgetCents:0,dailyAiBudgetCents:0,divisions:streams.map(({id,name})=>({id,name})),capabilities,integrations,observations:s.observations||[],optimization:optimize(s.observations),schedules:s.schedules,runs:s.runs.map(({outputs,...r})=>r),audit:s.audit};
 }
+
+// Update a daily plan in place. Editing must not run it or change its next due time.
+export function editSchedule(s,id,input,now=Date.now()){
+ const row=s.schedules.find(x=>x.id===id);
+ if(!row)throw Error("Schedule not found");
+ const old=input?.previous;
+ if(!old||old.scope!==row.scope||old.topic!==row.topic||old.enabled!==row.enabled||old.nextAt!==row.nextAt)
+   throw Error("Invalid stale schedule. Refresh before editing.");
+ if(typeof input.topic!=="string"||!input.topic.trim()||typeof input.scope!=="string")
+   throw Error("Invalid schedule topic or division");
+ const name=scope(input.scope),idea=topic(input.topic);
+ if(name!=="all"&&!divisionEnabled(s,name))throw Error("Invalid division: disabled");
+ if(s.schedules.some(x=>x!==row&&x.scope===name&&x.topic===idea))throw Error("Matching schedule already exists");
+ row.scope=name;
+ row.topic=idea;
+ note(s,"schedule_edited",now);
+ return row;
+}

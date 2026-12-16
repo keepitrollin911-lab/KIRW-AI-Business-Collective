@@ -8,3 +8,5 @@
 The approved visual baseline and original Crown SVG artwork remain unchanged. See [scope](FEATURE_INVENTORY.md) and [tests](TEST_RESULTS.md).
 
 December 16, 2026 — Added an offline JSON checker, timestamped downloads, storage warnings and a dedicated read-only PostgreSQL snapshot for owner exports. Release authorization received subject to draft preservation. The owner still needs to check the live catalog and backup. The Render service key list lacks a direct database URL. Linked settings remain unverified. The listed test database denies external access. No allowlist or service setting was changed.
+
+December 16, 2026 — Added the session-based Owner operations workspace for portrait and landscape, replaced demo operation meters with owner snapshot fields, mapped navigation to tools, and added in-place schedule edits that preserve cadence and reject stale input. Advanced automation remains available separately. Production backup and live storage verification remain pending.
