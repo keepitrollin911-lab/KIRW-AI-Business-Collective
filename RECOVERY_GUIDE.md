@@ -12,3 +12,9 @@ node phase-2-multi-agent-engine/server/check-restored-state.js /private/final.js
 The check validates the checksum and schema, reads id 1 in a read-only transaction, verifies the database and actual schema, compares the full state with pause forced on and rolls back. A mismatch, timeout or missing row blocks release. Passing proves read access only. Verify synthetic writes and restart separately.
 
 5. Keep the source accessible during cutover. Verify counts, drafts and exact approved archive before and after. On failure stop writes, keep all exports and protect any newer destination data. Revert only to an approved compatible build against the verified data source. Never restore over existing records or infer data loss from a healthy but empty dashboard.
+
+## Before approving a restart
+
+Use the standalone Crown-Backup-Check.html from public/backup on a trusted device. Open the file locally with a browser that supports Web Crypto. Select the exported JSON without sharing it. Compare the number of products against the expected inventory. Keep every copy if the count differs, including if it shows zero unexpectedly. A match only verifies basic structure and checksum. Preserve the original trusted file separately and rehearse restoration.
+
+In the revised candidate, /backup/ accepts an existing owner session or an owner token. Its PostgreSQL export reads the current committed row in a read-only transaction, without initializing an empty table. A missing source returns an unavailable error. It does not switch the live app to persistent storage. The previous deployed version still uses its original export path.

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KIRW · Private backup check</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#16362a,#060c10 65%) fixed;color:#effaf4;font:17px/1.55 system-ui;margin:0}main{width:min(100%,640px);margin:auto;padding:clamp(18px,5vw,42px)}header{color:#ffdb86;letter-spacing:.14em;font-weight:700;font-size:14px}h1{font-size:clamp(28px,6vw,40px);line-height:1.15;margin:28px 0 10px}p{color:#c1d6ce}section{background:#0c1919;border:1px solid #59745f;padding:20px;border-radius:18px;box-shadow:0 14px 34px #0005;margin:22px 0}input{display:block;width:100%;margin:12px 0;font:inherit}input::file-selector-button,button{font:inherit;cursor:pointer;background:#f2d285;color:#0d1714;border:0;border-radius:8px;padding:12px;font-weight:600}button{background:#162c28;color:#dfefe9;border:1px solid #537567}output{display:block;font-weight:650;margin:20px 0;white-space:pre-line}output[data-tone="ok"]{color:#8df3bb}output[data-tone="warn"]{color:#ffcd85}small{color:#a4c2b8;display:block}
+</style>
+<main>
+<header>♛ KIRW · CROWN EDITION</header>
+<h1>Check your backup</h1>
+<p>Choose the original JSON downloaded from Crown. This check runs on your device without sending files or saving any data. No token is needed.</p>
+<section>
+<label for="file">Automation backup (.json)</label>
+<input type="file" id="file" accept=".json,application/json">
+<output id="status" role="status">Waiting for a file.</output>
+<button id="reset">Clear selection</button>
+</section>
+<p>Compare the product count with your live Factory inventory. If any drafts are missing, keep all copies and stop before deployment.</p>
+<small>This checks the SHA-256 checksum and basic structure. It cannot prove authenticity, completeness, database durability or a successful restore. Content and legacy jobs are separate.</small>
+</main>
+<script>
+"use strict";
+async function inspectBackup(file){
+  if(!globalThis.crypto?.subtle)return "Open this file in a browser with Web Crypto support, such as desktop Chrome or Edge.";
+  if(!file.size||file.size>48*1024*1024)return "File empty or too large. Keep the original and check the export.";
+  const raw=await file.arrayBuffer();
+  const data=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw));
+  if(data?.format!=="kirw-automation-v1"||typeof data.payload!=="string")return "Unrecognized Crown backup.";
+  const bytes=new TextEncoder().encode(data.payload);
+  if(bytes.length>20*1024*1024)return "Payload exceeds Crown recovery limits.";
+  const digest=await crypto.subtle.digest("SHA-256",bytes);
+  const hash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  if(hash!==data.sha256)return "Checksum mismatch. Keep the original and download another copy.";
+  const s=JSON.parse(data.payload);
+  const validId=obj=>typeof obj?.id==="string"&&obj.id.length>0;
+  if(s?.version!==1||typeof s.paused!=="boolean"||!Array.isArray(s.runs)||s.runs.length>20||
+     !Array.isArray(s.audit)||s.audit.length>100||!Array.isArray(s.schedules)||s.schedules.length>10||
+     ["__proto__","constructor","prototype"].some(k=>Object.hasOwn(s,k))||
+     !s.runs.every(r=>validId(r)&&Array.isArray(r.outputs)&&r.outputs.every(validId)))
+    return "Unexpected backup structure. Hold deployment.";
+  const products=s.runs.flatMap(r=>r.outputs).filter(o=>["business","prompts"].includes(o.artifacts?.format));
+  if(!products.length)return "Checksum matches. No Factory products found.\nIf you expected drafts, stop and check the source.";
+  if(products.some(o=>!Array.isArray(o.artifacts.buyerFiles)||!o.artifacts.buyerFiles.length||
+     !o.artifacts.buyerFiles.every(f=>typeof f?.name==="string"&&f.name&&typeof f.content==="string"&&f.content.trim())))
+    return "Incomplete buyer files. Hold deployment.";
+  return "Checksum and basic structure match.\nFactory products: "+products.length+"\nSaved runs: "+s.runs.length+"\nSchedules: "+s.schedules.length+"\nAutomation paused at export: "+(s.paused?"Yes":"No");
+}
+const picker=document.getElementById("file"),result=document.getElementById("status");
+let version=0;
+function clearSelection(){
+  version++;
+  picker.value="";
+  result.textContent="Waiting for a file.";
+  result.dataset.tone="";
+}
+document.getElementById("reset").onclick=clearSelection;
+window.addEventListener("pagehide",clearSelection);
+picker.onchange=async()=>{
+  const file=picker.files[0];
+  if(!file)return clearSelection();
+  const current=++version;
+  result.dataset.tone="";
+  result.textContent="Checking…";
+  let message;
+  try{message=await inspectBackup(file)}
+  catch{message="Unable to read this backup. Choose the original JSON file."}
+  if(current!==version)return;
+  result.textContent=message;
+  result.dataset.tone=message.startsWith("Checksum and basic")?"ok":"warn";
+};
+</script>
+</html>

@@ -137,6 +137,9 @@ test("PostgreSQL Product Factory survives restart and restores exact drafts into
   connected=true;
   for (const name of schemas) await admin.query('CREATE SCHEMA "'+name+'"');
   await withServer(source, async api => {
+   await api("/backup",{expected:503});
+   const missing=await admin.query("SELECT to_regclass($1) AS name",[schemas[0]+".kirw_automation_state"]);
+   assert.equal(missing.rows[0].name,null);
    await api("/pause",{body:{paused:false}});
    digital=await createProduct(api,"digital");
    prompt=await createProduct(api,"prompts");
@@ -167,7 +170,10 @@ test("PostgreSQL Product Factory survives restart and restores exact drafts into
   }
   await withServer(source,async api => {
    await verify(api,false);
+   const version=async()=> (await admin.query('SELECT xmin::text AS v FROM "'+schemas[0]+'".kirw_automation_state WHERE id=1')).rows[0].v;
+   const beforeExport=await version();
    backup=await api("/backup");
+   assert.equal(await version(),beforeExport);
    assert.equal(readBackup(backup).runs.length,2);
   });
   await save({...backup,payload:backup.payload+" "});
@@ -234,5 +240,26 @@ test("editing protects the reviewed source, rejects stale or unsafe changes and 
    await api("/pause",{body:{paused:false}});
   }
   assert.equal((await api("/factory")).products.length,4);
+ });
+});
+
+test("memory snapshots wait for existing writes and cannot mutate drafts",async()=>{
+ const {createAutomationStore}=await import("../server/automation-store.js");
+ const store=createAutomationStore();
+ const write=store.transact(s=>{s.paused=false;execute(s,{scope:"digital",topic:"Synthetic export",key:"test-export"})});
+ const copy=await store.snapshot();
+ await write;
+ assert.equal(copy.runs.length,1);
+ copy.runs.length=0;
+ assert.equal((await store.snapshot()).runs.length,1);
+ await store.close();
+});
+
+test("owner export returns a checksummed memory snapshot",async()=>{
+ await withServer("",async api=>{
+  await api("/pause",{body:{paused:false}});
+  const product=await createProduct(api,"digital");
+  const state=readBackup(await api("/backup"));
+  assert.equal(state.runs[0].id,product.runId);
  });
 });

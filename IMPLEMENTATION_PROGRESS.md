@@ -6,3 +6,5 @@
 - f27f305b1515dd612d24440b7006ab9dc010f8f9 added owner-only revisions. Editing consumes a new protected slot. The source and its approvals stay intact. New copies require independent approval. CSV templates remain read-only.
 
 The approved visual baseline and original Crown SVG artwork remain unchanged. See [scope](FEATURE_INVENTORY.md) and [tests](TEST_RESULTS.md).
+
+December 16, 2026 — Added an offline JSON checker, timestamped downloads, storage warnings and a dedicated read-only PostgreSQL snapshot for owner exports. Release authorization received subject to draft preservation. The owner still needs to check the live catalog and backup. The Render service key list lacks a direct database URL. Linked settings remain unverified. The listed test database denies external access. No allowlist or service setting was changed.

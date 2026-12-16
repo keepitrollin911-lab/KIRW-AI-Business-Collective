@@ -317,5 +317,36 @@ with sync_playwright() as p:
     expect(large.locator('.crown-svg')).to_be_visible()
     assert large.evaluate('matrixRain.width*matrixRain.height<=8294400')
     large.screenshot(path=str(OUT/'ultra-4k.png'))
+    # Only synthetic fixture records are used in this browser process.
+    check=browser.new_page(ignore_https_errors=True,viewport={'width':390,'height':844})
+    assert check.request.get(automation+'/backup').status==401
+    check.goto(ORIGIN+'/backup/')
+    check.locator('#token').fill('fixture-only')
+    with check.expect_download() as saved:
+        check.locator('#download').click()
+    expect(check.locator('#status')).to_contain_text('Temporary memory')
+    expect(check.locator('#token')).to_have_value('')
+    payload=saved.value.path().read_bytes()
+    check.goto(ORIGIN+'/backup/Crown-Backup-Check.html')
+    outgoing=[]
+    check.on('request',lambda r:outgoing.append(r.url))
+    def select(data):
+        check.locator('#file').set_input_files({'name':'fixture.json','mimeType':'application/json','buffer':data})
+    select(payload)
+    expect(check.locator('#status')).to_contain_text('Checksum and basic structure match')
+    check.locator('#reset').click()
+    expect(check.locator('#status')).to_have_text('Waiting for a file.')
+    import json
+    bad=json.loads(payload)
+    bad['payload']+=' '
+    select(json.dumps(bad).encode())
+    expect(check.locator('#status')).to_contain_text('Checksum mismatch')
+    select(b'not JSON')
+    expect(check.locator('#status')).to_contain_text('Unable to read')
+    assert not outgoing
+    local_file=Path(__file__).resolve().parents[1]/'public'/'backup'/'Crown-Backup-Check.html'
+    check.goto(local_file.as_uri())
+    select(payload)
+    expect(check.locator('#status')).to_contain_text('Checksum and basic structure match')
     browser.close()
 print('KIRW V7 cinematic smoke: crown, 24 revenue orbs, 45 paginated accounts, GO safety, all screen sizes PASSED')
