@@ -31,7 +31,7 @@ export const accounts=[
 ['Discord','◉','#a6a5ff'],['Telegram','➤','#69d5ff'],['Snapchat','♟','#f9f179'],['LinkedIn','in','#81c6ff'],['Reddit','●','#ff8b52'],
 ['Twitch','T','#bf90ff'],['Kick','K','#b6ff7a'],['Rumble','▷','#a3ff73'],['Spotify','♫','#72ff9a'],['SoundCloud','☁','#ffac5c'],
 ['Apple Music','♫','#ff8097'],['CapCut','✂','#ecefff'],['Canva','C','#81ffeb'],['Midjourney','◈','#def7ff'],['Payhip','♥','#69b8ff'],
-['ChatGPT','◎','#d0f7eb'],['Gemini','✦','#9cc9ff'],['Claude','✺','#f4bc8b'],['Runway','R','#d2a7ff'],['ElevenLabs','Ⅱ','#fafafa'],
+['ChatGPT','◎','#d0f7eb'],['Gemini','✦','#9cc9ff'],['Claude','✺','#f4bc8b'],['Runway','R','#d2a7ff'],['ElevenLabs','II','#fafafa'],
 ['Notion','N','#eaf4f8'],['Google Drive','△','#d3f5a4'],['Dropbox','▧','#75b0ff'],['OneDrive','☁','#89c8ff'],['GitHub','◉','#e6cfff'],
 ['Trello','▥','#a4dcff'],['Stripe','S','#b5a6ff'],['PayPal','P','#8eb1ff'],['Gumroad','G','#ffad91'],['Ko-fi','☕','#8cdaff'],
 ['Meta Ads','∞','#98c8ff'],['Google Ads','◭','#f7d86d'],['AdSense','▰','#8ff9c2'],['Figma','F','#f6a9e5'],['Render','R','#e4e9e9']

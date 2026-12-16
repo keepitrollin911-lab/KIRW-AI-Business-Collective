@@ -3,10 +3,12 @@
 // they never issue POST/PUT/DELETE or perform external actions.
 const endpoint="/api/cockpit/overview";
 const workspaceRoutes=Object.freeze({
-  "Command":"/matrix-next/","Processors":"/matrix-next/","Revenue":"/gold-rush/",
-  "Platforms":"/automation/","Analytics":"/matrix-next/","Automation":"/automation/",
-  "Growth":"/gold-rush/","Accounts":"/automation/","Tools":"/automation/",
-  "Workflow":"/automation/","More":"/matrix-next/",
+  "Revenue dashboard":"/operations/#reports","Payhip":"/operations/#accounts",
+  "YouTube":"/operations/#accounts","Pinterest":"/operations/#accounts",
+  "Command":"/operations/","Processors":"/matrix-next/","Revenue":"/gold-rush/",
+  "Platforms":"/automation/","Analytics":"/operations/#reports","Automation":"/operations/#plans",
+  "Growth":"/gold-rush/","Accounts":"/operations/#accounts","Tools":"/backup/",
+  "Workflow":"/operations/#activity","More":"/operations/",
   "E-Commerce":"/automation/","SEO":"/gold-rush/","Digital Products":"/factory/",
   "Affiliate Marketing":"/gold-rush/","Dropshipping":"/automation/",
   "Content Creation":"/content","Faceless Channels":"/content",
@@ -19,7 +21,7 @@ const workspaceRoutes=Object.freeze({
   "AI Services":"/automation/","Subscriptions":"/automation/",
   "E-Books & KDP":"/automation/","Prompt Marketplace":"/factory/"
 });
-const allowedPaths=new Set(["/matrix-next/","/automation/","/content","/gold-rush/","/factory/"]);
+const allowedPaths=new Set(["/operations/","/operations/#plans","/operations/#reports","/operations/#accounts","/operations/#activity","/backup/","/matrix-next/","/automation/","/content","/gold-rush/","/factory/"]);
 function set(id,value){const el=document.getElementById(id);if(el)el.textContent=value}
 function routeFor(title){return workspaceRoutes[title]||null}
 document.addEventListener("kirw:detail-open",event=>{
@@ -27,7 +29,7 @@ document.addEventListener("kirw:detail-open",event=>{
   const target=document.getElementById("detailWorkspace");
   if(!target)return;
   const route=typeof title==="string"?routeFor(title):null;
-  if(route&&allowedPaths.has(route)){target.href=route;target.textContent=route==="/factory/"?"OPEN PRODUCT FACTORY ↗":"OPEN EXISTING WORKSPACE ↗";target.hidden=false}
+  if(route&&allowedPaths.has(route)){target.href=route;target.textContent=route==="/factory/"?"OPEN PRODUCT FACTORY ↗":route==="/backup/"?"OPEN BACKUP ↗":route.startsWith("/operations/")?"OPEN OWNER OPERATIONS ↗":"OPEN EXISTING WORKSPACE ↗";target.hidden=false}
   else target.hidden=true;
 });
 async function getOverview(){

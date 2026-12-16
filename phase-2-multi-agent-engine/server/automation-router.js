@@ -10,9 +10,9 @@ import {issueSession,validSession,sessionCookie,cookieValue} from "./owner-sessi
 import {readinessReport} from "./automation-readiness.js";
 import {makeBackup} from "./automation-backup.js";
 import express from "express";
-import {factoryCatalog,factoryProduct,reviewFactory,factoryListing,factoryArchive} from "./automation-factory.js";
+import {reviseFactory,factoryCatalog,factoryProduct,reviewFactory,factoryListing,factoryArchive} from "./automation-factory.js";
 import crypto from "node:crypto";
-import {addSchedule,toggleSchedule,deleteSchedule,pause,execute,tick,status} from "./automation-core.js";
+import {editSchedule,addSchedule,toggleSchedule,deleteSchedule,pause,execute,tick,status} from "./automation-core.js";
 import {createAutomationStore} from "./automation-store.js";
 import {claimEnrichment,finishEnrichment,enrich} from "./automation-orchestration.js";
 import {poster,captions,soundtrack,renderPreview} from "./automation-production.js";
@@ -30,8 +30,9 @@ import {integrationCommand,setDivision} from "./automation-command.js";
 import {storageMonitor} from "./automation-storage-monitor.js";
 import {revenueReport} from "./automation-revenue.js";
 import {webhookEnabled,authenticateEvent,parseEvent,ingestEvent,orderStatus,orderCapacity} from "./automation-orders.js";
-export function createAutomationRouter({token="",connectionString="",intervalMs=30000,researchEnabled=false,ollamaModel="",compatibleModel="",ffmpegEnabled=false,youtubeToken="",pinterestToken="",payhipApiKey="",payhipHookSecret="",payhipIngestionEnabled=false,storeOverride=null,storageMetadata={}}={}){
+export function createAutomationRouter({token="",connectionString="",intervalMs=30000,manualOnly=false,researchEnabled=false,ollamaModel="",compatibleModel="",ffmpegEnabled=false,youtubeToken="",pinterestToken="",payhipApiKey="",payhipHookSecret="",payhipIngestionEnabled=false,storeOverride=null,storageMetadata={}}={}){
  const router=express.Router(),store=storeOverride||createAutomationStore({connectionString});
+ const backgroundExecutionEnabled=Boolean(token)&&!manualOnly;
  const hookConfig={apiKey:payhipApiKey,hookSecret:payhipHookSecret,durable:store.mode==="postgres"};
  const storageStatus=()=>storageMonitor({...storageMetadata,mode:store.mode});
  const command=s=>integrationCommand(s,{durable:hookConfig.durable,owner:!!token,payhip:!!payhipApiKey,hook:!!payhipHookSecret,youtube:!!youtubeToken,pinterest:!!pinterestToken,research:researchEnabled,localAI:!!(ollamaModel||compatibleModel),ffmpeg:ffmpegEnabled});
@@ -73,12 +74,13 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.post("/foundation/:kind",async(req,res)=>{try{const kind=req.params.kind,topic=req.body?.topic||"";if(req.body?.confirmReadOnly!==true||typeof topic!=="string"||topic.length>100||(["research","intelligence"].includes(kind)&&!topic.trim()))return res.status(400).json({error:"Invalid read-only confirmation or topic"});await store.transact(s=>reserveFoundation(s,kind,foundationConfig));const result=await foundationAction(kind,topic,foundationConfig);res.json(await store.transact(s=>saveFoundation(s,kind,result)));}catch{return res.status(400).json({error:"Foundation action unavailable or rate limited"})}});
  router.get("/social",wrap(s=>socialReport(s)));
  router.post("/social/schedule",wrap((s,req)=>scheduleSocial(s,req.body)));
- router.get("/backup",async(req,res)=>{res.setHeader("Cache-Control","no-store");res.setHeader("Content-Disposition","attachment; filename=kirw-automation-backup.json");try{res.json(await store.transact(s=>makeBackup(s)))}catch{res.status(503).json({error:"Backup unavailable"})}});
+ router.get("/backup",async(req,res)=>{res.setHeader("Cache-Control","no-store");res.setHeader("Content-Disposition","attachment; filename=kirw-automation-backup.json");try{res.setHeader("X-KIRW-Storage",store.mode);res.json(makeBackup(await store.snapshot()))}catch{res.status(503).json({error:"Backup unavailable"})}});
  router.get("/readiness",wrap(s=>readinessReport(s,{durable:hookConfig.durable,localAI:Boolean(ollamaModel||compatibleModel),youtube:Boolean(youtubeToken),pinterest:Boolean(pinterestToken),payhip:Boolean(payhipApiKey)})));
- router.get("/status",wrap(s=>({...status(s,store.mode),upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s),platforms,distribution:distributionStatus(s),orderIngestion:{enabled:enabled(),configured:configured(),durable:hookConfig.durable,databaseReachable:hookConfig.durable,capacity:orderCapacity(s)},orders:orderStatus(s),storageMonitoring:storageStatus(),integrationCommand:command(s),intelligence:intelligenceReport(s),operations:operationsReport(s,{durable:hookConfig.durable}),workforceCoordination:workforceCoordination(s),taskScheduler:schedulerReport(s,{durable:hookConfig.durable}),profit:profitReport(s),social:socialReport(s),improvement:improvementReport(s),revenue:revenueReport(s,{durable:hookConfig.durable,ingestionEnabled:enabled()})})));
- router.get("/factory",wrap(s=>factoryCatalog(s)));
+ router.get("/status",wrap(s=>({...status(s,store.mode),backgroundExecutionEnabled,upgradeReadiness:{researchEnabled,localModelConfigured:Boolean(ollamaModel||compatibleModel),ffmpegEnabled,youtubeTokenConfigured:Boolean(youtubeToken),publishingEnabled:false},storefront,listings:listingStatus(s),platforms,distribution:distributionStatus(s),orderIngestion:{enabled:enabled(),configured:configured(),durable:hookConfig.durable,databaseReachable:hookConfig.durable,capacity:orderCapacity(s)},orders:orderStatus(s),storageMonitoring:storageStatus(),integrationCommand:command(s),intelligence:intelligenceReport(s),operations:operationsReport(s,{durable:hookConfig.durable}),workforceCoordination:workforceCoordination(s),taskScheduler:schedulerReport(s,{durable:hookConfig.durable}),profit:profitReport(s),social:socialReport(s),improvement:improvementReport(s),revenue:revenueReport(s,{durable:hookConfig.durable,ingestionEnabled:enabled()})})));
+ router.get("/factory",wrap(s=>({...factoryCatalog(s),persistence:store.mode,backgroundExecutionEnabled})));
  router.post("/factory/create",wrap((s,req)=>{if(req.body?.confirmLocal!==true||!["digital","prompts"].includes(req.body.scope))throw Error("Invalid factory creation");const r=execute(s,req.body);return factoryProduct(s,r.id,req.body.scope);}));
  router.get("/factory/:id/:division",wrap((s,req)=>factoryProduct(s,req.params.id,req.params.division)));
+ router.post("/factory/:id/:division/revise",wrap((s,req)=>reviseFactory(s,req.params.id,req.params.division,req.body)));
  router.post("/factory/:id/:division/review",wrap((s,req)=>reviewFactory(s,req.params.id,req.params.division,req.body)));
  router.post("/factory/:id/:division/listing",wrap((s,req)=>factoryListing(s,req.params.id,req.params.division,req.body)));
  router.get("/factory/:id/:division/archive/:kind",async(req,res)=>{try{const z=await store.transact(s=>factoryArchive(s,req.params.id,req.params.division,req.params.kind));res.attachment(z.name).type("application/zip").send(z.bytes);}catch(e){res.status(String(e.message).startsWith("Invalid ")?400:503).json({error:"Factory archive unavailable; review exact product first."});}});
@@ -109,8 +111,9 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  pause(s,false);const {outputs,...result}=execute(s,{scope:"all",topic,key});if(req.body.enableImprovement===true)configureImprovement(s,{enabled:true,confirmLocal:true});return result;}));
  router.post("/pause",wrap((s,req)=>{pause(s,req.body?.paused);return status(s,store.mode)}));
  router.post("/schedules",wrap((s,req)=>addSchedule(s,req.body||{})));
- router.patch("/schedules/:id",wrap((s,req)=>toggleSchedule(s,req.params.id,req.body?.enabled)));
- router.delete("/schedules/:id",wrap((s,req)=>{deleteSchedule(s,req.params.id);return {ok:true}}));
+ router.put("/schedules/:id",wrap((s,req)=>editSchedule(s,req.params.id,req.body)));
+ router.patch("/schedules/:id",wrap((s,req)=>toggleSchedule(s,req.params.id,req.body?.enabled,Date.now(),req.body?.previous)));
+ router.delete("/schedules/:id",wrap((s,req)=>{deleteSchedule(s,req.params.id,Date.now(),req.body?.previous);return {ok:true}}));
  router.post("/run",wrap((s,req)=>{const {outputs,...result}=execute(s,req.body||{});return result;}));
  router.get("/runs/:id",wrap((s,req)=>{const run=s.runs.find(x=>x.id===req.params.id);if(!run)throw Error("Invalid run ID");return run;}));
  router.get("/runs/:id/:division/specialists",wrap((s,req)=>{const {out}=findOutput(s,req.params.id,req.params.division);return executeSpecialists(out,s);}));
@@ -130,8 +133,8 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.get("/accounts/youtube",async(req,res)=>{res.json(await verifyYouTube({token:youtubeToken}));});
  router.get("/runs/:id/:division/media/:asset",async(req,res)=>{try{const p=await store.transact(s=>s.runs.find(r=>r.id===req.params.id)?.outputs.find(o=>o.id===req.params.division)?.production||null);if(!p)return res.status(404).json({error:"Media plan not found"});const asset=req.params.asset;let data,type;if(asset==="poster.svg"){data=poster(p);type="image/svg+xml";}else if(asset==="captions.vtt"){data=captions(p);type="text/vtt";}else if(asset==="soundtrack.wav"){data=soundtrack();type="audio/wav";}else if(asset==="preview.mp4"){data=await renderPreview(p,{enabled:ffmpegEnabled});type="video/mp4";}else return res.status(404).json({error:"Unknown asset"});res.attachment(asset).type(type).send(data);}catch{res.status(503).json({error:"Media unavailable; optional FFmpeg requires configured runtime."});}});
  let busy=false;
- // No scheduling without owner token. Master pause defaults true; no external actions are available.
- const timer=token?setInterval(async()=>{if(busy)return;busy=true;try{await store.transact(s=>{improvementTick(s,{durable:hookConfig.durable});if(s.taskScheduler?.enabled)taskSchedulerTick(s,{durable:hookConfig.durable});else{const scheduled=tick(s);if(!scheduled)operationsTick(s,{durable:hookConfig.durable});}});if(researchEnabled){const next=await store.transact(s=>claimLaunchCycle(s,launchConfig()));if(next){const evidence=await researchLaunch(next,launchConfig());await store.transact(s=>finishLaunchCycle(s,next,evidence,launchConfig()));}}if(researchEnabled||ollamaModel||compatibleModel){const claim=await store.transact(s=>claimEnrichment(s));if(claim){let result;try{result=await enrich(claim,{researchEnabled,ollamaModel,compatibleModel});}catch{result={error:true};}await store.transact(s=>finishEnrichment(s,claim,result));}}}catch{console.error("Automation tick failed; will retry on next interval");}finally{busy=false;}},intervalMs):null;
+ // Manual mode never opens a background storage transaction. Explicit owner requests still work.
+ const timer=backgroundExecutionEnabled?setInterval(async()=>{if(busy)return;busy=true;try{await store.transact(s=>{improvementTick(s,{durable:hookConfig.durable});if(s.taskScheduler?.enabled)taskSchedulerTick(s,{durable:hookConfig.durable});else{const scheduled=tick(s);if(!scheduled)operationsTick(s,{durable:hookConfig.durable});}});if(researchEnabled){const next=await store.transact(s=>claimLaunchCycle(s,launchConfig()));if(next){const evidence=await researchLaunch(next,launchConfig());await store.transact(s=>finishLaunchCycle(s,next,evidence,launchConfig()));}}if(researchEnabled||ollamaModel||compatibleModel){const claim=await store.transact(s=>claimEnrichment(s));if(claim){let result;try{result=await enrich(claim,{researchEnabled,ollamaModel,compatibleModel});}catch{result={error:true};}await store.transact(s=>finishEnrichment(s,claim,result));}}}catch{console.error("Automation tick failed; will retry on next interval");}finally{busy=false;}},intervalMs):null;
  timer?.unref();
  router.close=async()=>{if(timer)clearInterval(timer);await store.close();};
  return router;

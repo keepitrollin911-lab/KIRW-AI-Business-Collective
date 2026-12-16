@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+import {webcrypto} from "node:crypto";
+import {execute,fresh} from "../server/automation-core.js";
+import {makeBackup} from "../server/automation-backup.js";
+const html=readFileSync(new URL("../public/backup/Crown-Backup-Check.html",import.meta.url),"utf8");
+const code=html.split("<script>")[1].split("const picker=")[0];
+const inspect=runInNewContext(code+"\ninspectBackup",{crypto:webcrypto,TextEncoder,TextDecoder});
+const check=backup=>inspect(new Blob([JSON.stringify(backup)]));
+test("offline checker distinguishes empty, valid, tampered and incomplete snapshots without displaying contents",async()=>{
+ const s=fresh();
+ assert.match(await check(makeBackup(s)),/No Factory products/);
+ s.paused=false;
+ execute(s,{scope:"digital",topic:"Private example",key:"example"});
+ const backup=makeBackup(s);
+ const msg=await check(backup);
+ assert.match(msg,/Factory products: 1/);
+ assert.doesNotMatch(msg,/Private example/);
+ assert.match(await check({...backup,payload:backup.payload+" "}),/Checksum mismatch/);
+ assert.match(await check(makeBackup({...s,runs:[null]})),/Unexpected backup/);
+ s.runs[0].outputs[0].artifacts.buyerFiles=[];
+ assert.match(await check(makeBackup(s)),/Incomplete buyer/);
+ assert.match(html,/connect-src 'none'/);
+});
