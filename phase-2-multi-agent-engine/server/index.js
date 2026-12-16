@@ -40,14 +40,10 @@ const approvals = new Map();
 const MAX_JOBS=100;
 const MAX_RUNNING=2;
 function getProviderConfig() { const rawKey=process.env.OPENAI_API_KEY || process.env.OPENAI_COMPAT_API_KEY || ""; const key=rawKey.trim().replace(/^[\"']|[\"']$/g,"").replace(/\s+/g,""); return {base:process.env.OPENAI_COMPAT_BASE_URL || "https://api.openai.com/v1",key,model:process.env.OPENAI_MODEL || process.env.OPENAI_COMPAT_MODEL || "gpt-4.1-mini"}; }
-import { runWithFallback } from "./zero-budget.js";
 import {legacyRoleDraft} from "./legacy-role-drafts.js";
 // Hard zero-budget policy: never send a model request to an external provider.
 // Existing fallback adapter remains available for a future explicitly authorized upgrade.
 function freeOnly(){return true;}
-async function callModel(systemPrompt,userPrompt){
- return runWithFallback({providers:[],systemPrompt,userPrompt,freeOnly:true});
-}
 app.get("/api/cockpit/overview",(req,res)=>{res.setHeader("Cache-Control","no-store");res.json(buildCockpitOverview({registeredAgents:agents.length,queuedJobs:jobs.size}));});
 app.get("/api/status",(req,res)=>{const cfg=getProviderConfig();res.json({ok:true,providerConnected:Boolean(cfg.key),providerActive:false,freeOnly:freeOnly(),providerModel:null,aiMode:"local-template",startupBudgetUsd:0,dailyAiBudgetUsd:0,externalAiCallsAllowed:false,approvalRequired:true,agents:agents.length,jobs:jobs.size,note:"Zero-budget lock: local templates only; no external AI, publishing, payment or spending actions enabled."});});
 function ownerGuard(req,res,next){
@@ -71,11 +67,11 @@ app.get("/api/jobs/:id",(req,res)=>{const job=jobs.get(req.params.id);if(!job)re
 // Additive Credit Command Center module; Phase 2 agent routes remain intact.
 app.use("/api/credit", createCreditRecoveryRouter());
 // Additive rights-aware faceless content module; existing Phase 2 and credit routes remain intact.
-app.use("/api/content", createContentRouter({ callModel }));
+app.use("/api/content", createContentRouter());
 app.get("/content", (req,res)=>res.sendFile(path.join(root,"public","content","index.html")));
 app.get("/credit", (req,res)=>res.sendFile(path.join(root,"public","credit","index.html")));
 app.get("/gold-rush",(req,res)=>res.sendFile(path.join(root,"public","gold-rush","index.html")));
-app.use("/api/automation",createAutomationRouter({token:process.env.KIRW_OWNER_TOKEN||"",connectionString:process.env.KIRW_AUTOMATION_DATABASE_URL||"",researchEnabled:process.env.KIRW_PUBLIC_RESEARCH==="true",ollamaModel:process.env.KIRW_OLLAMA_MODEL||"",compatibleModel:process.env.KIRW_LOCAL_COMPAT_MODEL||"",ffmpegEnabled:process.env.KIRW_FFMPEG_ENABLED==="true",youtubeToken:process.env.KIRW_YOUTUBE_ACCESS_TOKEN||"",pinterestToken:process.env.KIRW_PINTEREST_ACCESS_TOKEN||"",payhipApiKey:process.env.KIRW_PAYHIP_API_KEY||"",payhipHookSecret:process.env.KIRW_PAYHIP_WEBHOOK_SECRET||"",payhipIngestionEnabled:process.env.KIRW_PAYHIP_INGESTION_ENABLED==="true",storageMetadata:{expiration:process.env.KIRW_DATABASE_EXPIRATION_DATE||"",lastBackup:process.env.KIRW_LAST_BACKUP_DATE||"",lastRestoreDrill:process.env.KIRW_LAST_RESTORE_DRILL_DATE||""}}));
+app.use("/api/automation",createAutomationRouter({token:process.env.KIRW_OWNER_TOKEN||"",connectionString:process.env.KIRW_AUTOMATION_DATABASE_URL||"",manualOnly:process.env.KIRW_AUTOMATION_MANUAL_ONLY==="true",researchEnabled:process.env.KIRW_PUBLIC_RESEARCH==="true",ollamaModel:process.env.KIRW_OLLAMA_MODEL||"",compatibleModel:process.env.KIRW_LOCAL_COMPAT_MODEL||"",ffmpegEnabled:process.env.KIRW_FFMPEG_ENABLED==="true",youtubeToken:process.env.KIRW_YOUTUBE_ACCESS_TOKEN||"",pinterestToken:process.env.KIRW_PINTEREST_ACCESS_TOKEN||"",payhipApiKey:process.env.KIRW_PAYHIP_API_KEY||"",payhipHookSecret:process.env.KIRW_PAYHIP_WEBHOOK_SECRET||"",payhipIngestionEnabled:process.env.KIRW_PAYHIP_INGESTION_ENABLED==="true",storageMetadata:{expiration:process.env.KIRW_DATABASE_EXPIRATION_DATE||"",lastBackup:process.env.KIRW_LAST_BACKUP_DATE||"",lastRestoreDrill:process.env.KIRW_LAST_RESTORE_DRILL_DATE||""}}));
 app.get("/health",(req,res)=>res.json({ok:true,service:"kirw-ai-business-collective-phase-2",release:"8.13"}));
 app.get("*",(req,res)=>res.sendFile(path.join(root,"public","index.html")));
 const port=Number(process.env.PORT||3000);

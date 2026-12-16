@@ -111,3 +111,44 @@
   place-items: center;
   padding: 0;
 }
+
+/* Layer light over the existing Crown art. No new image requests. */
+.lit .app .panel {
+  background:linear-gradient(135deg,#392a177a,transparent 34%),linear-gradient(165deg,#0c201fe6,#06070df0 75%);
+  border-color:#99773e;
+  box-shadow:inset 0 1px #ffeca645,inset 0 -3px 9px #0009,0 4px 9px #0009;
+}
+.lit:is([data-quality=Ultra],[data-quality=High]) .app .panel {backdrop-filter:blur(5px)}
+.lit .panel h2 {color:#ffe6ac}
+.lit .stage {border-color:#b08c43}
+.lit .core-halo::after {
+  content:"";position:absolute;inset:-25%;border-radius:50%;
+  background:conic-gradient(transparent 5%,#ffdb7655,transparent 29%,transparent 60%,#ffbf3033,transparent 81%);
+  mask:radial-gradient(transparent 44%,black 53%,transparent 70%);
+  animation:orbitLight 16s linear infinite;
+}
+@keyframes orbitLight {to{transform:rotate(1turn)}}
+.gloss .core-surface::after {
+  content:"";position:absolute;inset:-15%;pointer-events:none;
+  background:linear-gradient(118deg,transparent 42%,#fff6cd45 50%,transparent 55%);
+  animation:goldSweep 8s ease-in-out infinite;
+}
+@keyframes goldSweep {0%,35%{transform:translate3d(-90%,0,0)}75%,100%{transform:translate3d(90%,0,0)}}
+.gloss .kirw-word {
+  background:linear-gradient(#fffce5,#ffd663 44%,#b46b16 52%,#ffeaa5 84%);
+  background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 1px black);
+}
+.depth .core-surface {box-shadow:inset 0 3px 4px #fff1b2,inset 0 -10px 24px #000d,0 4px #825523,0 7px #251728,0 12px 20px #000c}
+.depth .platformgrid button:focus-visible {outline:2px solid gold}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .depth:not(.fx-off) .platformgrid button {transition:transform .18s}
+  .depth:not(.fx-off) .platformgrid button:hover {transform:perspective(250px) translateZ(18px) rotateX(7deg)}
+}
+.sparks {position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.sparks i {position:absolute;width:clamp(1.6px,.22cqw,4px);aspect-ratio:1;border-radius:50%;background:#fff6c5;box-shadow:0 0 5px 1px #ffb42e;animation:rise 7s linear infinite}
+@keyframes rise {0%,100%{opacity:0}30%,68%{opacity:.94}to{transform:translate3d(3cqw,-34cqh,0)}}
+.scene-hidden .app *,.scene-hidden .app *::after {animation-play-state:paused!important}
+.fx-off .core-halo::after,.fx-off .core-surface::after {animation:none!important}
+#detailPlatforms button.tag {min-height:32px;padding:5px 8px;background:#071514;color:#d5e6df}
+#detailPlatforms button.tag[aria-pressed=true] {background:#422f11;color:#fff1b9;border-color:#ffcf67}
+@media(forced-colors:active){.gloss .kirw-word{color:CanvasText}}

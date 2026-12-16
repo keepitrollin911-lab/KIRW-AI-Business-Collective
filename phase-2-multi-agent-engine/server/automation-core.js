@@ -4,6 +4,7 @@ import {randomUUID} from "node:crypto";
 import {augment} from "./automation-orchestration.js";
 import {optimize} from "./automation-growth.js";
 import {inspectOutput} from "./automation-quality.js";
+import {nextRunSlot} from "./automation-run-retention.js";
 import {executeSpecialists,workforceStatus} from "./automation-specialists.js";
 export const DAY=86400000;
 export const integrations=Object.freeze([
@@ -40,16 +41,22 @@ export function execute(s,input,now=Date.now()){
  if(name!=="all"&&!divisionEnabled(s,name))throw Error("Invalid division: disabled");
  const selected=name==="all"?activeDivisions(s).map(d=>d.id):[name];
  if(!selected.length)throw Error("Invalid division: no enabled divisions");
+ const slot=nextRunSlot(s.runs);
  const out=selected.map(id=>runPrototype(id,{topic:idea})).map(augment).map(o=>({...o,quality:inspectOutput(o)})).map(o=>({...o,specialists:executeSpecialists(o,s)}));
  const row={id:randomUUID(),key,scope:name,topic:idea,at:now,status:"local_drafts_only",summary:summarize(out),outputs:out};
- s.runs.unshift(row);s.runs=s.runs.slice(0,20);note(s,"local_run_completed",now);return row;
+ if(slot!==-1)s.runs.splice(slot,1);
+ s.runs.unshift(row);note(s,"local_run_completed",now);return row;
 }
 export function tick(s,now=Date.now()){
  if(s.paused)return null;
  const due=s.schedules.filter(x=>x.enabled&&x.nextAt<=now&&(x.scope==="all"?activeDivisions(s).length>0:divisionEnabled(s,x.scope))).sort((a,b)=>a.nextAt-b.nextAt)[0];
  if(!due)return null;
- const result=execute(s,{scope:due.scope,topic:due.topic,key:"schedule:"+due.id+":"+due.nextAt},now);
- due.lastRunAt=now;due.nextAt=now+DAY;return result;
+ const slot=due.nextAt;
+ const result=execute(s,{scope:due.scope,topic:due.topic,key:"schedule:"+due.id+":"+slot},now);
+ // Catch up once after downtime, then return to the original daily cadence.
+ due.lastRunAt=now;due.lastDueAt=slot;
+ due.nextAt=slot+(Math.floor((now-slot)/DAY)+1)*DAY;
+ return result;
 }
 export function status(s,persistence){
  return {workforce:workforceStatus(s),paused:s.paused,persistence,externalActionsEnabled:false,subscriptionsEnabled:false,startupBudgetCents:0,dailyAiBudgetCents:0,divisions:streams.map(({id,name})=>({id,name})),capabilities,integrations,observations:s.observations||[],optimization:optimize(s.observations),schedules:s.schedules,runs:s.runs.map(({outputs,...r})=>r),audit:s.audit};

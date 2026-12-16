@@ -82,8 +82,24 @@ with sync_playwright() as p:
         page.locator('#platformPrev').click()
         assert page.locator('#platformGrid button').count()==30
         page.locator('#settingsTop').click()
-        mode='Ultra'
+        mode='Automatic'
         assert page.get_by_role('button',name=mode,exact=True).get_attribute('aria-pressed')=='true'
+        for profile in ['Performance','High','Ultra']:
+            page.get_by_role('button',name=profile,exact=True).click()
+            expect(page.locator('html')).to_have_attribute('data-quality',profile)
+        for name_fx in ['Particles','Lighting','Animation','Reflections','3D depth']:
+            option=page.get_by_role('button',name=name_fx,exact=True)
+            option.click()
+            expect(option).to_have_attribute('aria-pressed','false')
+            if name_fx in ('Particles','Animation'):
+                expect(page.locator('.sparks i')).to_have_count(0)
+            option.click()
+            expect(option).to_have_attribute('aria-pressed','true')
+        expect(page.locator('.sparks i')).to_have_count(38)
+        page.locator('#closeDetail').click()
+        page.wait_for_timeout(300)
+        page.screenshot(path=str(OUT/(name+'-ultra.png')))
+        page.locator('#settingsTop').click()
         page.get_by_role('button',name='Balanced',exact=True).click()
         page.reload(wait_until='networkidle')
         page.locator('#settingsTop').click()
@@ -183,7 +199,8 @@ with sync_playwright() as p:
         page.get_by_role('button',name='Digital Products revenue stream details').click(force=True)
         expect(page.locator('#detailWorkspace')).to_have_attribute('href','/factory/')
         page.locator('#detailWorkspace').click()
-        expect(page.locator('#message')).to_have_text('Local factory ready')
+        expect(page.locator('#message')).to_contain_text('Local factory ready.')
+        expect(page.locator('#message')).to_contain_text('Temporary storage: download a backup')
         expect(page.locator('#signIn')).to_be_hidden()
         expect(page.locator('#catalog')).to_contain_text('Browser smoke fixture '+name)
 
@@ -221,7 +238,7 @@ with sync_playwright() as p:
         expect(page.locator('#create')).to_be_disabled()
         page.locator('#token').fill('fixture-only')
         page.locator('#connect').click()
-        expect(page.locator('#message')).to_have_text('Master paused')
+        expect(page.locator('#message')).to_contain_text('Master paused.')
         expect(page.locator('#catalog')).to_contain_text(topic)
         expect(page.locator('#create')).to_be_disabled()
         page.locator('#disconnect').click()
@@ -231,9 +248,57 @@ with sync_playwright() as p:
         assert page.evaluate("JSON.stringify(localStorage)")==before
         assert not errors,(name,errors)
         page.close()
+    # Exercise the full-capacity owner workflow without changing production.
+    capacity=browser.new_page(ignore_https_errors=True)
+    fixture_headers={'Authorization':'Bearer fixture-only'}
+    automation=ORIGIN+'/api/automation'
+    assert capacity.request.post(automation+'/pause',headers=fixture_headers,data={'paused':False}).ok
+    catalog=capacity.request.get(automation+'/factory',headers=fixture_headers).json()
+    protected=catalog['retention']['protectedRuns']
+    for index in range(protected,catalog['retention']['limit']):
+        assert capacity.request.post(automation+'/factory/create',headers=fixture_headers,data={
+            'scope':'digital','topic':'Synthetic full capacity '+str(index),
+            'key':'fixture-capacity:'+str(index),'confirmLocal':True
+        }).ok
+    capacity.goto(ORIGIN+'/factory/')
+    capacity.locator('#token').fill('fixture-only')
+    capacity.locator('#connect').click()
+    expect(capacity.locator('#message')).to_contain_text('Protected draft capacity reached')
+    expect(capacity.locator('#create')).to_be_disabled()
+    expect(capacity.locator('#catalog')).to_contain_text('Browser smoke fixture galaxy-s20-landscape')
+    capacity.close()
     page=browser.new_page(ignore_https_errors=True,viewport={'width':412,'height':915},is_mobile=True,has_touch=True)
     page.goto(BASE,wait_until='networkidle')
     assert page.locator('.rotate').is_visible()
+    expect(page.locator('#app')).to_be_hidden()
+    factory_link=page.get_by_role('link',name='Open Product Factory in portrait')
+    expect(factory_link).to_have_attribute('href','/factory/')
+    assert factory_link.bounding_box()['height']>=44
     page.screenshot(path=str(OUT/'portrait-rotate-prompt.png'))
+    page.keyboard.press('Tab')
+    expect(factory_link).to_be_focused()
+    page.keyboard.press('Enter')
+    expect(page).to_have_url(ORIGIN+'/factory/')
+    expect(page.locator('#signIn')).to_be_visible()
+    expect(page.locator('#catalog')).to_be_empty()
+    page.locator('#token').fill('fixture-only')
+    page.locator('#connect').click()
+    expect(page.locator('#catalog')).to_contain_text('Factory handoff desktop')
+    page.go_back()
+    expect(factory_link).to_be_visible()
+    factory_link.tap()
+    expect(page.locator('#signIn')).to_be_hidden()
+    expect(page.locator('#catalog')).to_contain_text('Factory handoff desktop')
+    page.locator('#disconnect').click()
+    expect(page.locator('#signIn')).to_be_visible()
+    expect(page.locator('#catalog')).to_be_empty()
+    large=browser.new_page(ignore_https_errors=True,viewport={'width':3840,'height':2160})
+    large.goto(BASE,wait_until='networkidle')
+    large.locator('#settingsTop').click()
+    large.get_by_role('button',name='Ultra',exact=True).click()
+    large.locator('#closeDetail').click()
+    expect(large.locator('.crown-svg')).to_be_visible()
+    assert large.evaluate('matrixRain.width*matrixRain.height<=8294400')
+    large.screenshot(path=str(OUT/'ultra-4k.png'))
     browser.close()
 print('KIRW V7 cinematic smoke: crown, 24 revenue orbs, 45 paginated accounts, GO safety, all screen sizes PASSED')

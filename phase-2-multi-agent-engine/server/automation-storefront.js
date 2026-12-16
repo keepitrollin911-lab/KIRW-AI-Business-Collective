@@ -33,7 +33,7 @@ export function prepareListing(s,input,now=Date.now()){
  if(!Number.isSafeInteger(priceCents)||priceCents<0||priceCents>1000000)throw Error("Invalid price in USD cents");
  const {out,p}=validated(s,runId,division);
  s.storeListings??=[];
- const previous=s.storeListings.find(x=>x.runId===runId&&x.division===division);
+ const previous=s.storeListings.find(x=>x.runId===runId&&x.division===division&&x.state!=="retired");
  if(previous){if(previous.fingerprint===p.buyer.fingerprint&&previous.priceCents===priceCents)return previous;throw Error("Invalid listing: retire previous handoff before replacing it");}
  if(s.storeListings.length>=100)throw Error("Maximum 100 store listings");
  const title=out.topic+" "+(p.buyer.format==="prompts"?"Prompt Pack":"Business Template Kit");

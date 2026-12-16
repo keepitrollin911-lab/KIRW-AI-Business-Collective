@@ -22,22 +22,22 @@ test('Owner-approved revenue and platform catalogs can expand without changing c
  assert.match(read('cockpit.mjs'),/import \{revenueStreams,accounts\} from '\.\/catalog\.mjs'/);
 });
 
-test('Graphics preferences use one allowlisted browser setting with safe defaults',async()=>{
+test('Graphics preferences use allowlisted browser settings with safe defaults',async()=>{
  const {readGraphicsMode,saveGraphicsMode}=await import('../public/matrix-quantum-v7/graphics-preferences.mjs');
  const descriptor=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
  const values=new Map();
  try{
    Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{getItem:k=>values.get(k),setItem:(k,v)=>values.set(k,v)}});
-   assert.equal(readGraphicsMode(true),'Ultra');
-   assert.equal(readGraphicsMode(false),'Ultra');
+   assert.equal(readGraphicsMode(true),'Automatic');
+   assert.equal(readGraphicsMode(false),'Automatic');
    saveGraphicsMode('Ultra');
    saveGraphicsMode('some-other-value');
    assert.deepEqual([...values],[['kirw.graphicsMode','Ultra']]);
    assert.equal(readGraphicsMode(true),'Ultra');
    values.set('kirw.graphicsMode','invalid');
-   assert.equal(readGraphicsMode(false),'Ultra');
+   assert.equal(readGraphicsMode(false),'Automatic');
    Object.defineProperty(globalThis,'localStorage',{configurable:true,get(){throw new Error('Blocked');}});
-   assert.equal(readGraphicsMode(true),'Ultra');
+   assert.equal(readGraphicsMode(true),'Automatic');
    assert.doesNotThrow(()=>saveGraphicsMode('Balanced'));
  }finally{
    if(descriptor)Object.defineProperty(globalThis,'localStorage',descriptor);
@@ -68,4 +68,16 @@ test('Owner cockpit reports configured roles, retained data and fails closed on 
  assert.throws(()=>ownerSnapshot({}));assert.throws(()=>ownerSnapshot({...d,externalActionsEnabled:true}));
  const html=read('index.html');for(const id of ['ownerLoginForm','ownerGo','ownerPause','ownerConfirm','ownerState','ownerLogout'])assert.ok(html.includes('id="'+id+'"'));
  assert.match(html,/id="ownerGo" type="button" disabled/);assert.match(html,/id="ownerPause" type="button" disabled/);
+});
+
+test('Automatic graphics scale with cores, memory, data saver and pixel load',async()=>{
+ const {resolveProfile}=await import('../public/matrix-quantum-v7/graphics-preferences.mjs');
+ const device={deviceMemory:8,hardwareConcurrency:8};
+ assert.equal(resolveProfile('Automatic',{},1),'Balanced');
+ assert.equal(resolveProfile('Automatic',device,2000000),'Ultra');
+ assert.equal(resolveProfile('Automatic',device,8000000),'High');
+ assert.equal(resolveProfile('Automatic',device,12000000),'Balanced');
+ for(const change of [{deviceMemory:2},{hardwareConcurrency:2},{connection:{saveData:true}}])
+   assert.equal(resolveProfile('Automatic',{...device,...change},1),'Performance');
+ assert.equal(resolveProfile('High',{},1),'High');
 });

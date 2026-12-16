@@ -2,7 +2,7 @@ import {createHash} from "node:crypto";
 import {buyerPackage,findOutput,readiness,reviewBuyer,exportArchive} from "./automation-packaging.js";
 import {prepareListing} from "./automation-storefront.js";
 import {zipFiles} from "../public/gold-rush/zip.mjs";
-const eligible=o=>["business","prompts"].includes(o.artifacts?.format);
+import {isFactoryOutput as eligible,runCapacity} from "./automation-run-retention.js";
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&apos;"}[c]));
 export function cover(out){
  const words=String(out.topic||"Business").slice(0,100).split(/\s+/),lines=[];
@@ -16,7 +16,7 @@ export function factoryProduct(s,runId,division){
  const approval=(s.factoryApprovals||[]).find(a=>a.runId===runId&&a.division===division&&a.fingerprint===fingerprint);
  return {runId,division,title:out.topic,format:p.format,files:p.files,cover:svg,fingerprint,buyerFingerprint:p.fingerprint,quality:q.quality,approved:!!approval&&q.buyer.approved&&!q.quality.failures,suggestedPriceCents:p.format==="prompts"?700:1200,priceBasis:"Unvalidated starting-price hypothesis",description:out.artifacts.listing.split(/\n\nSeller:/i)[0],promotion:out.artifacts.organicPlan,seo:out.artifacts.seo,workers:(out.specialists||[]).map(({id,state})=>({id,state})),externalActions:false,costCents:0};
 }
-export function factoryCatalog(s){return {products:s.runs.flatMap(r=>r.outputs.filter(eligible).map(o=>{try{const {files,cover,promotion,seo,description,workers,quality,...p}=factoryProduct(s,r.id,o.id);return {...p,fileCount:files.length,qualityFailures:quality.failures};}catch{return {runId:r.id,division:o.id,title:o.topic,blocked:true}}})),paused:s.paused,externalActions:false,costCents:0};}
+export function factoryCatalog(s){return {products:s.runs.flatMap(r=>r.outputs.filter(eligible).map(o=>{try{const {files,cover,promotion,seo,description,workers,quality,...p}=factoryProduct(s,r.id,o.id);return {...p,fileCount:files.length,qualityFailures:quality.failures};}catch{return {runId:r.id,division:o.id,title:o.topic,blocked:true}}})),paused:s.paused,retention:runCapacity(s.runs),externalActions:false,costCents:0};}
 export function reviewFactory(s,runId,division,input){
  const p=factoryProduct(s,runId,division);
  if(input?.fingerprint!==p.fingerprint||typeof input.approved!=="boolean")throw Error("Invalid factory review fingerprint or decision");

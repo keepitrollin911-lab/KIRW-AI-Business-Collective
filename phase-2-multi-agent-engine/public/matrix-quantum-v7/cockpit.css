@@ -15,3 +15,5 @@
 .core-surface{background:radial-gradient(ellipse at 35% 20%,#79a16c55,transparent 38%),radial-gradient(circle at 50% 45%,#134c28,#03180c 65%,#010805);box-shadow:inset 0 2px 3px #e0ff8d,inset 0 -8px 18px #000b,0 0 13px #3aff58,0 0 2px 3px #ad4eff88}
 .crown-svg{filter:drop-shadow(0 2px 1px #452500) drop-shadow(0 0 5px #ffc226)}
 @media(max-height:500px) and (orientation:landscape){.mini-status>div{flex-wrap:wrap;row-gap:0}.mini-status em{margin-left:auto;white-space:normal;overflow-wrap:anywhere}.bars-list>div{white-space:normal}}
+.rotate .portrait-factory{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1px solid #90ffbd;border-radius:8px;background:#092718;color:#c6ffdb;font-size:14px;font-weight:700;text-decoration:underline}
+.rotate .portrait-factory:focus-visible{outline:2px solid #fff;outline-offset:3px}

@@ -5,6 +5,7 @@ const owner = createOwnerClient();
 let current = null;
 let signedIn = false;
 let paused = true;
+let atCapacity = false;
 let busy = false;
 const msg = message => $("message").textContent = message;
 
@@ -22,13 +23,14 @@ function renderAccess() {
   $("disconnect").hidden = !signedIn;
   $("connect").disabled = busy;
   $("disconnect").disabled = busy;
-  $("create").disabled = busy || !signedIn || paused;
+  $("create").disabled = busy || !signedIn || paused || atCapacity;
   $("refresh").disabled = busy || !signedIn;
 }
 
 function clearAccess() {
   signedIn = false;
   paused = true;
+  atCapacity = false;
   clear();
   $("catalog").replaceChildren();
 }
@@ -80,13 +82,18 @@ async function refresh() {
   const catalog = await api("");
   signedIn = true;
   paused = catalog.paused;
+  atCapacity = catalog.retention?.full === true;
   $("catalog").replaceChildren(...catalog.products.map(product => {
     const button = document.createElement("button");
     button.textContent = product.title + " · " + product.division + " · " + (product.approved ? "reviewed" : "draft");
     button.onclick = () => act(async () => show(await api(productPath(product))));
     return button;
   }));
-  msg(paused ? "Master paused" : "Local factory ready");
+  const messages = [paused ? "Master paused." : "Local factory ready."];
+  if (catalog.backgroundExecutionEnabled === false) messages.push("Manual mode: schedules do not run automatically.");
+  if (atCapacity) messages.push("Protected draft capacity reached. New runs are blocked; existing drafts are kept.");
+  if (catalog.persistence === "memory-only") messages.push("Temporary storage: download a backup before any restart or deploy.");
+  msg(messages.join(" "));
 }
 
 async function act(fn) {
