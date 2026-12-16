@@ -112,8 +112,8 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.post("/pause",wrap((s,req)=>{pause(s,req.body?.paused);return status(s,store.mode)}));
  router.post("/schedules",wrap((s,req)=>addSchedule(s,req.body||{})));
  router.put("/schedules/:id",wrap((s,req)=>editSchedule(s,req.params.id,req.body)));
- router.patch("/schedules/:id",wrap((s,req)=>toggleSchedule(s,req.params.id,req.body?.enabled)));
- router.delete("/schedules/:id",wrap((s,req)=>{deleteSchedule(s,req.params.id);return {ok:true}}));
+ router.patch("/schedules/:id",wrap((s,req)=>toggleSchedule(s,req.params.id,req.body?.enabled,Date.now(),req.body?.previous)));
+ router.delete("/schedules/:id",wrap((s,req)=>{deleteSchedule(s,req.params.id,Date.now(),req.body?.previous);return {ok:true}}));
  router.post("/run",wrap((s,req)=>{const {outputs,...result}=execute(s,req.body||{});return result;}));
  router.get("/runs/:id",wrap((s,req)=>{const run=s.runs.find(x=>x.id===req.params.id);if(!run)throw Error("Invalid run ID");return run;}));
  router.get("/runs/:id/:division/specialists",wrap((s,req)=>{const {out}=findOutput(s,req.params.id,req.params.division);return executeSpecialists(out,s);}));

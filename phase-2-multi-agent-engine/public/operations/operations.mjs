@@ -36,6 +36,7 @@ function resetPlan(){
 }
 function lock(){
   epoch++;
+  render.routed=false;
   state=null;
   $("workspace").hidden=true;
   $("login").hidden=false;
@@ -66,9 +67,9 @@ function scheduleRow(row){
   const actions=element("div",undefined,"row");
   actions.append(button("Edit",()=>edit(row)),button(row.enabled?"Disable":"Enable",()=>{
     if(!row.enabled&&!confirm("Enable this recurring draft plan?"))return;
-    change("togglePlan",{id:row.id,body:{enabled:!row.enabled}},"Plan updated.");
+    change("togglePlan",{id:row.id,body:{enabled:!row.enabled,previous:row}},"Plan updated.");
   }),button("Remove",()=>{
-    if(confirm("Remove this daily plan? Existing drafts will stay."))change("deletePlan",{id:row.id},"Plan removed.");
+    if(confirm("Remove this daily plan? Existing drafts will stay."))change("deletePlan",{id:row.id,body:{previous:row}},"Plan removed.");
   }));
   card.append(actions);
   return card;
@@ -97,6 +98,10 @@ function render(s){
   }),"No configuration information.");
   $("login").hidden=true;
   $("workspace").hidden=document.hidden;
+  if(location.hash && ["#reports","#accounts","#activity","#plans"].includes(location.hash)){
+    if(!render.routed)$(location.hash.slice(1)).scrollIntoView();
+    render.routed=true;
+  }
 }
 async function transact(fn){
   if(busy)return;

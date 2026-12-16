@@ -3,6 +3,8 @@
 // they never issue POST/PUT/DELETE or perform external actions.
 const endpoint="/api/cockpit/overview";
 const workspaceRoutes=Object.freeze({
+  "Revenue dashboard":"/operations/#reports","Payhip":"/operations/#accounts",
+  "YouTube":"/operations/#accounts","Pinterest":"/operations/#accounts",
   "Command":"/operations/","Processors":"/matrix-next/","Revenue":"/gold-rush/",
   "Platforms":"/automation/","Analytics":"/operations/#reports","Automation":"/operations/#plans",
   "Growth":"/gold-rush/","Accounts":"/operations/#accounts","Tools":"/backup/",

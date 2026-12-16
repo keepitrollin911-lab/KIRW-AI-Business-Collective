@@ -22,11 +22,13 @@ export function addSchedule(s,input,now=Date.now()){
  const row={id:randomUUID(),scope:name,topic:idea,nextAt,intervalMs:DAY,enabled:true,lastRunAt:null};
  s.schedules.push(row);note(s,"schedule_created",now);return row;
 }
-export function toggleSchedule(s,id,enabled,now=Date.now()){
+export function toggleSchedule(s,id,enabled,now=Date.now(),previous){
+ if(previous!==undefined)checkPlan(s,id,previous);
  if(typeof enabled!=="boolean")throw Error("Invalid schedule state");
  const x=s.schedules.find(x=>x.id===id);if(!x)throw Error("Schedule not found");x.enabled=enabled;if(enabled&&x.nextAt<now)x.nextAt=now+DAY;note(s,enabled?"schedule_enabled":"schedule_disabled",now);return x;
 }
-export function deleteSchedule(s,id,now=Date.now()){
+export function deleteSchedule(s,id,now=Date.now(),previous){
+ if(previous!==undefined)checkPlan(s,id,previous);
  const i=s.schedules.findIndex(x=>x.id===id);if(i<0)throw Error("Schedule not found");s.schedules.splice(i,1);note(s,"schedule_deleted",now);
 }
 export function pause(s,value,now=Date.now()){
@@ -63,12 +65,16 @@ export function status(s,persistence){
 }
 
 // Update a daily plan in place. Editing must not run it or change its next due time.
-export function editSchedule(s,id,input,now=Date.now()){
+function checkPlan(s,id,old){
  const row=s.schedules.find(x=>x.id===id);
  if(!row)throw Error("Schedule not found");
- const old=input?.previous;
+
  if(!old||old.scope!==row.scope||old.topic!==row.topic||old.enabled!==row.enabled||old.nextAt!==row.nextAt)
    throw Error("Invalid stale schedule. Refresh before editing.");
+ return row;
+}
+export function editSchedule(s,id,input,now=Date.now()){
+ const row=checkPlan(s,id,input?.previous);
  if(typeof input.topic!=="string"||!input.topic.trim()||typeof input.scope!=="string")
    throw Error("Invalid schedule topic or division");
  const name=scope(input.scope),idea=topic(input.topic);

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {fresh,addSchedule,editSchedule,toggleSchedule,tick,pause} from "../server/automation-core.js";
+import {fresh,addSchedule,editSchedule,toggleSchedule,deleteSchedule,tick,pause} from "../server/automation-core.js";
 import {createOwnerClient} from "../public/owner-client.mjs";
 import {setDivision} from "../server/automation-command.js";
 
@@ -32,6 +32,8 @@ test("invalid, disabled, duplicate and stale schedule edits preserve the saved s
     assert.deepEqual(s,before);
   }
   toggleSchedule(s,plan.id,false);
+  assert.throws(()=>deleteSchedule(s,plan.id,Date.now(),previous),/stale/);
+  assert.throws(()=>toggleSchedule(s,plan.id,true,Date.now(),previous),/stale/);
   assert.throws(()=>editSchedule(s,plan.id,{scope:"all",topic:"C",previous}),/stale/);
 });
 test("schedule commands require safe IDs and the owner session mutation header",async()=>{
