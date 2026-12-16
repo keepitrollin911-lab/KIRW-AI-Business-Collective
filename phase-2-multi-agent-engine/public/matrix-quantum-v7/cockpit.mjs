@@ -38,7 +38,20 @@ function closeInfo(){detail.hidden=true}
 document.getElementById('closeDetail').addEventListener('click',closeInfo);
 function equidistantArc(count){const r=stage.getBoundingClientRect(),a=r.width*.448,b=r.height*.32,cy=46.5;const start=3*Math.PI/4,end=9*Math.PI/4,steps=1400,samples=[];let total=0,lastX=0,lastY=0;for(let i=0;i<=steps;i++){const t=start+(end-start)*i/steps,x=a*Math.cos(t),y=b*Math.sin(t);if(i)total+=Math.hypot(x-lastX,y-lastY);samples.push({t,d:total});lastX=x;lastY=y}const result=[];for(let k=0;k<count;k++){const target=total*k/(count-1);let lo=0,hi=samples.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(samples[mid].d<target)lo=mid+1;else hi=mid}const t=samples[lo].t;result.push({x:50+44.8*Math.cos(t),y:cy+32*Math.sin(t)})}return result}
 function wire(x,y,index){const endX=x*10,endY=y*7;const centerX=500,centerY=325;const dx=endX-centerX,dy=endY-centerY;const startX=centerX+dx*.34,startY=centerY+dy*.34;for(const pulse of [false,true]){const path=document.createElementNS(NS,'path');path.setAttribute('d',`M ${startX.toFixed(1)} ${startY.toFixed(1)} Q ${(centerX+endX)/2} ${(centerY+endY)/2} ${endX.toFixed(1)} ${endY.toFixed(1)}`);if(pulse)path.setAttribute('class','pulse');path.style.animationDelay=`-${(index*.17).toFixed(2)}s`;svg.append(path)}}
-function renderRevenue(){network.querySelectorAll('.bubble').forEach(el=>el.remove());svg.replaceChildren();const coords=equidistantArc(revenueStreams.length);revenueStreams.forEach((item,i)=>{const {x,y}=coords[i],b=make('button','bubble');b.type='button';b.style.left=x+'%';b.style.top=y+'%';b.setAttribute('aria-label',item.name+' revenue stream details');b.append(make('span','symbol',item.icon),make('span','name',item.name));b.addEventListener('click',()=>openInfo(item.name,item.description,item.platforms));network.append(b);wire(x,y,i)})}
+// Keep the full catalog name in the accessible label, tooltip and detail panel.
+const shortLabels=new Map([
+  ['E-Commerce','Online shop'],['Digital Products','Digital kits'],
+  ['Affiliate Marketing','Affiliate'],['Dropshipping','Drop ship'],
+  ['Content Creation','Content'],['Faceless Channels','No-face video'],
+  ['Video Clipping','Clips'],['AI Automation','AI tools'],
+  ['Print on Demand','Print'],['Blogging','Blogs'],
+  ['Email Marketing','Email'],['Paid Ads Services','Paid ads'],
+  ['Lead Generation','Leads'],['Apps & Software','Apps'],
+  ['SaaS Business','SaaS'],['Online Courses','Courses'],
+  ['Freelancing','For hire'],['Subscriptions','Plans'],
+  ['E-Books & KDP','E-books'],['Prompt Marketplace','Prompts']
+]);
+function renderRevenue(){network.querySelectorAll('.bubble').forEach(el=>el.remove());svg.replaceChildren();const coords=equidistantArc(revenueStreams.length);revenueStreams.forEach((item,i)=>{const {x,y}=coords[i],b=make('button','bubble');b.type='button';b.style.left=x+'%';b.style.top=y+'%';b.setAttribute('aria-label',item.name+' revenue stream details');b.title=item.name;b.append(make('span','symbol',item.icon),make('span','name',shortLabels.get(item.name)??item.name));b.addEventListener('click',()=>openInfo(item.name,item.description,item.platforms));network.append(b);wire(x,y,i)})}
 function renderPlatforms(){grid.replaceChildren();const visible=accounts.slice(pageIndex*pageSize,(pageIndex+1)*pageSize);for(const a of visible){const b=make('button');b.type='button';b.style.setProperty('--tile-color',a.color);b.setAttribute('aria-label',a.name+' platform details — example, not connected');b.append(make('b','',a.mark),make('span','',a.name));b.addEventListener('click',()=>openInfo(a.name,'Platform example only. No account, API key, uploads, transactions or permissions are connected in this design preview.',['NOT CONNECTED','NO AUTOMATION ACTIVE']));grid.append(b)}setText('platformPage',(pageIndex+1)+' / '+Math.ceil(accounts.length/pageSize));document.getElementById('platformPrev').disabled=pageIndex===0;document.getElementById('platformNext').disabled=(pageIndex+1)*pageSize>=accounts.length}
 document.getElementById('platformPrev').addEventListener('click',()=>{if(pageIndex>0){pageIndex--;renderPlatforms()}});
 document.getElementById('platformNext').addEventListener('click',()=>{if((pageIndex+1)*pageSize<accounts.length){pageIndex++;renderPlatforms()}});

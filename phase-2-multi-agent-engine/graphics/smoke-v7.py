@@ -65,6 +65,7 @@ with sync_playwright() as p:
         page.wait_for_function("document.getElementById('liveEngineState')?.textContent==='ONLINE · LOCAL'",timeout=10000)
         assert page.locator('#registeredAgents').inner_text().isdigit()
         assert page.locator('.bubble').count()==24,(name,page.locator('.bubble').count())
+        assert page.locator(".bubble .name").evaluate_all("els => els.every(e => e.scrollWidth <= e.clientWidth+1)"), name+" label overflow"
         assert page.locator('#platformGrid button').count()==30
         assert page.locator('#go').is_enabled()
         assert page.locator('.crown-svg').is_visible()
