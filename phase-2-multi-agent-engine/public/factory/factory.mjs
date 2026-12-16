@@ -10,6 +10,7 @@ let busy = false;
 const msg = message => $("message").textContent = message;
 
 function clear() {
+  closeEditor();
   current = null;
   $("detail").hidden = true;
   $("files").replaceChildren();
@@ -24,6 +25,8 @@ function renderAccess() {
   $("connect").disabled = busy;
   $("disconnect").disabled = busy;
   $("create").disabled = busy || !signedIn || paused || atCapacity;
+  $("edit").disabled = busy || !current || paused || atCapacity;
+  $("saveCopy").disabled = $("discard").disabled = busy;
   $("refresh").disabled = busy || !signedIn;
 }
 
@@ -85,7 +88,7 @@ async function refresh() {
   atCapacity = catalog.retention?.full === true;
   $("catalog").replaceChildren(...catalog.products.map(product => {
     const button = document.createElement("button");
-    button.textContent = product.title + " · " + product.division + " · " + (product.approved ? "reviewed" : "draft");
+    button.textContent = product.title + (product.revisionOf ? " · copy "+product.runId.slice(0,8) : "") + " · " + product.division + " · " + (product.approved ? "reviewed" : "draft");
     button.onclick = () => act(async () => show(await api(productPath(product))));
     return button;
   }));
@@ -107,6 +110,7 @@ async function act(fn) {
       clearAccess();
       msg("Sign in to open the Product Factory.");
     } else {
+      if ($("editor").open) $("editStatus").textContent = error.message;
       msg(error.message);
     }
   } finally {
@@ -182,3 +186,53 @@ window.addEventListener("pageshow", event => {
   act(refresh);
 });
 act(refresh);
+
+let revisionKey;
+function closeEditor(){
+  $("editor").close();
+  $("fields").replaceChildren();
+  $("editStatus").textContent = "";
+  revisionKey = null;
+}
+function cancelEditor(){
+  if (busy) return;
+  const changed = Array.from($("fields").querySelectorAll("textarea"))
+    .some((area,i)=>area.value!==current.files[i].content);
+  if (!changed || confirm("Discard unsaved edits?")) closeEditor();
+}
+$("editor").oncancel = event => {event.preventDefault();cancelEditor()};
+$("discard").onclick = cancelEditor;
+$("edit").onclick = () => {
+  revisionKey = crypto.randomUUID();
+  $("fields").replaceChildren(...current.files.map(file=>{
+    const label=document.createElement("label");
+    label.textContent=file.name;
+    const area=document.createElement("textarea");
+    if(file.name.endsWith(".csv")){
+      label.textContent+=" (read-only template)";
+      area.disabled=true;
+    }
+    area.rows=9;
+    area.maxLength=24000;
+    area.value=file.content;
+    area.oninput=()=>{ revisionKey=crypto.randomUUID(); };
+    label.append(area);
+    return label;
+  }));
+  $("editor").showModal();
+};
+$("saveCopy").onclick = () => act(async()=>{
+  const fields=Array.from($("fields").querySelectorAll("textarea"));
+  fields.forEach(area=>area.readOnly=true);
+  try {
+    const copy=await api(productPath(current)+"/revise",{
+      key:revisionKey, fingerprint:current.fingerprint, contents:fields.map((area,i)=>area.disabled?current.files[i].content:area.value)
+    });
+    closeEditor();
+    show(copy);
+    await refresh();
+    msg("Saved a separate draft. Review the edited files. "+$("message").textContent);
+  } finally {
+    fields.forEach(area=>area.readOnly=false);
+  }
+});

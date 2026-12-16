@@ -10,7 +10,7 @@ import {issueSession,validSession,sessionCookie,cookieValue} from "./owner-sessi
 import {readinessReport} from "./automation-readiness.js";
 import {makeBackup} from "./automation-backup.js";
 import express from "express";
-import {factoryCatalog,factoryProduct,reviewFactory,factoryListing,factoryArchive} from "./automation-factory.js";
+import {reviseFactory,factoryCatalog,factoryProduct,reviewFactory,factoryListing,factoryArchive} from "./automation-factory.js";
 import crypto from "node:crypto";
 import {addSchedule,toggleSchedule,deleteSchedule,pause,execute,tick,status} from "./automation-core.js";
 import {createAutomationStore} from "./automation-store.js";
@@ -80,6 +80,7 @@ export function createAutomationRouter({token="",connectionString="",intervalMs=
  router.get("/factory",wrap(s=>({...factoryCatalog(s),persistence:store.mode,backgroundExecutionEnabled})));
  router.post("/factory/create",wrap((s,req)=>{if(req.body?.confirmLocal!==true||!["digital","prompts"].includes(req.body.scope))throw Error("Invalid factory creation");const r=execute(s,req.body);return factoryProduct(s,r.id,req.body.scope);}));
  router.get("/factory/:id/:division",wrap((s,req)=>factoryProduct(s,req.params.id,req.params.division)));
+ router.post("/factory/:id/:division/revise",wrap((s,req)=>reviseFactory(s,req.params.id,req.params.division,req.body)));
  router.post("/factory/:id/:division/review",wrap((s,req)=>reviewFactory(s,req.params.id,req.params.division,req.body)));
  router.post("/factory/:id/:division/listing",wrap((s,req)=>factoryListing(s,req.params.id,req.params.division,req.body)));
  router.get("/factory/:id/:division/archive/:kind",async(req,res)=>{try{const z=await store.transact(s=>factoryArchive(s,req.params.id,req.params.division,req.params.kind));res.attachment(z.name).type("application/zip").send(z.bytes);}catch(e){res.status(String(e.message).startsWith("Invalid ")?400:503).json({error:"Factory archive unavailable; review exact product first."});}});

@@ -220,6 +220,22 @@ with sync_playwright() as p:
         with page.expect_download() as download:
             page.locator('#buyer').click()
         assert download.value.suggested_filename=='KIRW-buyer.zip'
+        page.locator('#edit').click()
+        field=page.locator('#fields textarea').first
+        original=field.input_value()
+        field.fill('')
+        page.locator('#saveCopy').click()
+        expect(page.locator('#editStatus')).to_contain_text('Invalid files')
+        field.fill(original+'\nReviewed on '+name)
+        page.locator('#saveCopy').click()
+        expect(page.locator('#message')).to_contain_text('Saved a separate draft')
+        expect(page.locator('#buyer')).to_be_disabled()
+        expect(page.locator('#catalog')).to_contain_text('copy ')
+        expect(page.locator('#files')).to_contain_text('Reviewed on '+name)
+        page.reload(wait_until='networkidle')
+        page.locator('#catalog button').first.click()
+        expect(page.locator('#files')).to_contain_text('Reviewed on '+name)
+        expect(page.locator('#buyer')).to_be_disabled()
 
         page.get_by_role('link',name='Crown Command Center').click()
         page.locator('#go').click(force=True)

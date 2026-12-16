@@ -196,3 +196,43 @@ test("PostgreSQL Product Factory survives restart and restores exact drafts into
   }
  }
 });
+
+test("editing protects the reviewed source, rejects stale or unsafe changes and requires new approval",async()=>{
+ await withServer("",async api=>{
+  await api("/pause",{body:{paused:false}});
+  for(const scope of ["digital","prompts"]){
+   const original=await createProduct(api,scope);
+   const path="/factory/"+original.runId+"/"+scope;
+   const review={fingerprint:original.fingerprint,approved:true,reviewedCover:true,reviewedContents:true,reviewedRights:true,reviewedClaims:true};
+   const approved=await api(path+"/review",{body:review});
+   const zip=await api(path+"/archive/buyer");
+   const contents=original.files.map(f=>f.content);
+   const save=(body,expected=200)=>api(path+"/revise",{body,expected});
+   const body={key:randomUUID(),fingerprint:original.fingerprint,contents};
+   await save(body,400);
+   contents[0]+="\nOriginal fixture instructions";
+   await save({...body,fingerprint:"stale"},400);
+   await save({...body,contents:[""]},400);
+   await save({...body,contents:contents.map(t=>t+"<script>")},400);
+   if(scope==="digital")await save({...body,contents:contents.map((t,i)=>i===2?t+" ":t)},400);
+   const copy=await save(body);
+   assert.equal(copy.approved,false);
+   assert.equal(copy.revisionOf,original.runId);
+   assert.notEqual(copy.fingerprint,original.fingerprint);
+   assert.deepEqual(copy.files.map(f=>f.content),contents);
+   assert.deepEqual(await save(body),copy);
+   await save({...body,contents:contents.map(t=>t+" ")},400);
+   const cloned="/factory/"+copy.runId+"/"+scope;
+   await api(cloned+"/archive/buyer",{expected:400});
+   await api(cloned+"/review",{body:review,expected:400});
+   await api(cloned+"/review",{body:{...review,fingerprint:copy.fingerprint}});
+   assert.notDeepEqual(await api(cloned+"/archive/buyer"),zip);
+   assert.deepEqual(await api(path),approved);
+   assert.deepEqual(await api(path+"/archive/buyer"),zip);
+   await api("/pause",{body:{paused:true}});
+   await save({...body,key:randomUUID()},400);
+   await api("/pause",{body:{paused:false}});
+  }
+  assert.equal((await api("/factory")).products.length,4);
+ });
+});
